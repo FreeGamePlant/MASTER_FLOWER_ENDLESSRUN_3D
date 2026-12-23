@@ -147,7 +147,16 @@ const flowerMat=new THREE.MeshBasicMaterial({transparent:true,depthWrite:false,s
 const loader=new THREE.TextureLoader();
 const textures=new Array(ASSETS.length).fill(null);
 const sprite=new THREE.Mesh(new THREE.PlaneGeometry(2.7,3.0),flowerMat);sprite.position.set(0,1.55,0);flower.add(sprite);
-let spriteReady=false,frame=0,frameClock=0;
+const flameGroup=new THREE.Group();flameGroup.position.set(0,.12,-.18);flower.add(flameGroup);
+const flameParticles=[];
+for(let i=0;i<18;i++){
+ const material=new THREE.MeshBasicMaterial({color:i%3===0?0xfff3a0:i%3===1?0xff9b32:0xf04a1b,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false});
+ const particle=new THREE.Mesh(new THREE.ConeGeometry(.12+(i%4)*.025,.55+(i%3)*.18,6),material);
+ particle.position.set((Math.random()-.5)*1.25,(i%5)*.12,-Math.random()*.8);
+ particle.rotation.z=(Math.random()-.5)*.7;
+ flameGroup.add(particle);flameParticles.push({mesh:particle,phase:Math.random()*Math.PI*2});
+ }
+let spriteReady=false,frame=0,frameClock=0,runClock=0;
 function fitSprite(texture){
  const image=texture?.image;
  if(image?.width&&image?.height){const ratio=image.width/image.height;sprite.scale.set(2.7,2.7/ratio,1)}
@@ -160,7 +169,28 @@ ASSETS.forEach((url,index)=>{
  },undefined,()=>console.warn('Não foi possível carregar o frame do Master Flower:',url));
 });
 
-let speed=0;
+const LIGHT_SPEED_KMH=299792.458*3600;
+const START_SPEED_KMH=36;
+const SPEED_GROWTH_PER_SECOND=1.1;
+let speed=0,worldSpeed=5;
+const speedFormatter=new Intl.NumberFormat('pt-BR',{maximumFractionDigits:1,minimumFractionDigits:0});
+function speedProgress(value=speed){
+ return THREE.MathUtils.clamp(Math.log(Math.max(START_SPEED_KMH,value)/START_SPEED_KMH)/Math.log(LIGHT_SPEED_KMH/START_SPEED_KMH),0,1);
+}
+function formatSpeed(value){return speedFormatter.format(value)}
+function updateFlames(progress,now){
+ const intensity=THREE.MathUtils.clamp(progress*1.35,0,1);
+ flameGroup.visible=intensity>.012;
+ flameParticles.forEach(({mesh,phase},i)=>{
+  const wave=.72+.28*Math.sin(now*9+phase);
+  const scale=intensity*wave;
+  mesh.scale.set(.65+scale*.9,.12+scale*2.8,.65+scale*.9);
+  mesh.position.x=Math.sin(now*5+phase)*(.12+intensity*.25)+(i%3-1)*.16;
+  mesh.position.y=.04+(i%6)*(.1+intensity*.12)+Math.abs(Math.sin(now*7+phase))*.18;
+  mesh.position.z=-.12-(i%5)*(.12+intensity*.18);
+  mesh.material.opacity=.05+intensity*.82;
+ });
+}
 const obstacles=[];const scenery=[];
 const LANES=[-4,0,4];
 function obstacleHalfWidth(type){
@@ -248,32 +278,166 @@ for(let i=0;i<5;i++)spawnWave();
 
 const ui={menu:document.querySelector('#menu'),start:document.querySelector('#start'),over:document.querySelector('#gameover'),hud:document.querySelector('#hud'),speed:document.querySelector('#speed'),distance:document.querySelector('#distance'),theme:document.querySelector('#themeLabel'),speedProgress:document.querySelector('#speedProgress'),cinematicHud:document.querySelector('#cinematicHud'),cinematicTitle:document.querySelector('#cinematicTitle'),cinematicSubtitle:document.querySelector('#cinematicSubtitle'),cinematicProgress:document.querySelector('#cinematicProgress'),flash:document.querySelector('#flashOverlay'),finish:document.querySelector('#finish'),mode:document.querySelector('#modeLabel'),result:document.querySelector('#result'),hint:document.querySelector('#mobileHint')};
 let state='menu',mode='manual',distance=0,jumpY=0,jumpV=0,last=performance.now(),cameraYaw=0,autoCooldown=0,autoTargetX=0;
+let cinematicClock=0,orbitAngle=0,orbitLaps=0,destroyClock=0,earthObject=null,earthBall=null,orbitLine=null,cinematicGroup=null,spaceStars=null,earthFragments=[],flowerFlightStart=null,flowerFlightEnd=null;
 const recordKey='fgp_master_flower_endless_record_v1';let record=0;try{record=Number(localStorage.getItem(recordKey)||0)}catch(error){console.warn('Armazenamento local indisponível.',error)}
 function show(el){el.classList.remove('hidden')}function hide(el){el.classList.add('hidden')}
+function createPixelEarthTexture(){
+ const canvas=document.createElement('canvas');canvas.width=128;canvas.height=64;
+ const ctx=canvas.getContext('2d');ctx.imageSmoothingEnabled=false;
+ ctx.fillStyle='#174d78';ctx.fillRect(0,0,128,64);
+ const continents=[
+  [[8,15],[13,10],[22,9],[29,14],[27,20],[31,24],[25,29],[21,34],[16,30],[13,24],[9,21]],
+  [[27,32],[33,33],[37,40],[35,47],[32,57],[29,52],[27,44],[25,38]],
+  [[55,17],[61,13],[67,15],[69,20],[65,24],[59,24]],
+  [[57,25],[66,23],[72,29],[70,37],[67,44],[64,52],[60,48],[57,39],[55,32]],
+  [[68,15],[78,10],[94,12],[110,17],[117,24],[108,29],[99,27],[91,33],[82,29],[75,25],[70,22]],
+  [[93,42],[101,39],[108,44],[106,51],[99,53],[94,49]]
+ ];
+ ctx.fillStyle='#4f8654';
+ for(const polygon of continents){ctx.beginPath();polygon.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fill()}
+ let seed=98371;const rand=()=>{seed=(seed*16807)%2147483647;return(seed-1)/2147483646};
+ // Variação em blocos para dar aparência de mapa terrestre em pixel art.
+ for(let y=8;y<58;y++)for(let x=5;x<120;x++){
+  if(rand()<.12){ctx.fillStyle=rand()<.5?'#6f9a58':'#315f4b';ctx.fillRect(x,y,1,1)}
+ }
+ ctx.fillStyle='#c7d5cf';
+ ctx.fillRect(0,0,128,4);ctx.fillRect(0,60,128,4);
+ // Nuvens em manchas de pixels, não em círculos suavizados.
+ for(let i=0;i<170;i++){
+  const x=Math.floor(rand()*128),y=Math.floor(9+rand()*46);
+  if(rand()>.44){ctx.fillStyle=rand()>.5?'#d5e2e1':'#9ebac0';ctx.fillRect(x,y,1+Math.floor(rand()*4),1)}
+ }
+ const texture=new THREE.CanvasTexture(canvas);
+ texture.colorSpace=THREE.SRGBColorSpace;
+ texture.magFilter=THREE.NearestFilter;texture.minFilter=THREE.NearestFilter;
+ return texture;
+}
+function clearCinematic(){
+ if(cinematicGroup){scene.remove(cinematicGroup);cinematicGroup.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material.dispose()}});cinematicGroup=null}
+ earthObject=null;earthBall=null;orbitLine=null;spaceStars=null;earthFragments=[];
+ ui.cinematicHud.style.display='none';ui.flash.style.opacity='0';hide(ui.finish);
+}
+function addSpaceStars(){
+ const positions=new Float32Array(1800*3);
+ for(let i=0;i<1800;i++){positions[i*3]=(Math.random()-.5)*180;positions[i*3+1]=(Math.random()-.5)*120;positions[i*3+2]=-80+Math.random()*-140}
+ const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.BufferAttribute(positions,3));
+ const points=new THREE.Points(geometry,new THREE.PointsMaterial({color:0xe4e8ff,size:.48,sizeAttenuation:true}));
+ cinematicGroup.add(points);spaceStars=points;
+}
+function startEarthCinematic(){
+ if(state!=='running')return;
+ state='earth';speed=LIGHT_SPEED_KMH*.99;cinematicClock=0;orbitAngle=0;orbitLaps=0;
+ hide(ui.hud);ui.hint.style.display='none';ui.cinematicHud.style.display='block';
+ ui.cinematicTitle.textContent='99% DA VELOCIDADE DA LUZ';
+ ui.cinematicSubtitle.textContent='A TERRA ENTROU NO CAMINHO...';
+ ui.cinematicProgress.style.width='99%';
+ cinematicGroup=new THREE.Group();scene.add(cinematicGroup);
+ const earthMaterial=new THREE.MeshStandardMaterial({map:createPixelEarthTexture(),roughness:1,metalness:0});
+ earthObject=new THREE.Mesh(new THREE.SphereGeometry(4.35,48,32),earthMaterial);
+ earthObject.rotation.z=.22;earthObject.castShadow=true;earthObject.receiveShadow=true;cinematicGroup.add(earthObject);
+ const atmosphere=new THREE.Mesh(new THREE.SphereGeometry(4.58,40,28),new THREE.MeshBasicMaterial({color:0x5aa9ff,transparent:true,opacity:.14,side:THREE.BackSide}));
+ cinematicGroup.add(atmosphere);
+ orbitLine=new THREE.Mesh(new THREE.TorusGeometry(7.5,.025,6,128),new THREE.MeshBasicMaterial({color:0xffbf70,transparent:true,opacity:.6}));
+ orbitLine.rotation.x=Math.PI/2;cinematicGroup.add(orbitLine);
+ earthBall=new THREE.Group();
+ const core=new THREE.Mesh(new THREE.SphereGeometry(.48,12,8),new THREE.MeshBasicMaterial({color:0xffdf8a}));
+ const hot=new THREE.Mesh(new THREE.SphereGeometry(.72,10,8),new THREE.MeshBasicMaterial({color:0xff6a25,transparent:true,opacity:.38,blending:THREE.AdditiveBlending,depthWrite:false}));
+ earthBall.add(hot,core);
+ const tail=new THREE.Mesh(new THREE.ConeGeometry(.34,1.9,8),new THREE.MeshBasicMaterial({color:0xff8a32,transparent:true,opacity:.85,blending:THREE.AdditiveBlending,depthWrite:false}));
+ tail.rotation.x=Math.PI/2;tail.position.z=.95;earthBall.add(tail);cinematicGroup.add(earthBall);
+ cinematicGroup.add(new THREE.PointLight(0xff9a42,3.5,28));
+ camera.position.set(0,7.4,19.5);camera.lookAt(0,0,0);
+}
+function updateEarthCinematic(dt){
+ cinematicClock+=dt;
+ if(earthObject)earthObject.rotation.y+=dt*.11;
+ if(cinematicClock<6.5){
+  orbitAngle+=dt*11.5;
+  const laps=Math.floor(orbitAngle/(Math.PI*2));
+  if(laps!==orbitLaps){orbitLaps=laps;ui.cinematicSubtitle.textContent='A BOLINHA DE FOGO JÁ DEU '+orbitLaps+' VOLTAS NA TERRA ☠️'}
+  if(earthBall)earthBall.position.set(Math.cos(orbitAngle)*7.5,.35,Math.sin(orbitAngle)*7.5);
+  ui.cinematicProgress.style.width='99%';
+ }else{
+  const p=THREE.MathUtils.clamp((cinematicClock-6.5)/1.55,0,1);
+  speed=LIGHT_SPEED_KMH*(.99+.01*p);
+  orbitAngle+=dt*(11.5+24*p);
+  if(earthBall)earthBall.position.set(Math.cos(orbitAngle)*7.5,.35,Math.sin(orbitAngle)*7.5);
+  ui.cinematicTitle.textContent='MASTER FLOWER: '+(99+p).toFixed(1)+'% DA LUZ';
+  ui.cinematicSubtitle.textContent='VELOCIDADE DA LUZ QUASE ALCANÇADA...';
+  ui.cinematicProgress.style.width=(99+p)+'%';
+  if(p>=1)beginEarthDestruction();
+ }
+}
+function beginEarthDestruction(){
+ if(state!=='earth')return;
+ state='destroying';destroyClock=0;
+ if(earthObject)earthObject.visible=false;
+ if(earthBall)earthBall.visible=false;
+ if(orbitLine)orbitLine.visible=false;
+ if(cinematicGroup){cinematicGroup.children.filter(o=>o.isMesh&&o.geometry?.type==='SphereGeometry').forEach(o=>{if(o!==earthObject)o.visible=false})}
+ addSpaceStars();
+ for(let i=0;i<64;i++){
+  const direction=new THREE.Vector3(Math.random()-.5,Math.random()-.5,Math.random()-.5).normalize();
+  const fragment=new THREE.Mesh(new THREE.BoxGeometry(.22+Math.random()*.25,.22+Math.random()*.25,.22+Math.random()*.25),new THREE.MeshBasicMaterial({color:[0x397eaa,0x518b52,0xb9c8cf,0x7c765f][i%4]}));
+  fragment.position.copy(direction).multiplyScalar(4.35);cinematicGroup.add(fragment);
+  earthFragments.push({mesh:fragment,velocity:direction.multiplyScalar(4+Math.random()*13),spin:new THREE.Vector3(Math.random()*5,Math.random()*5,Math.random()*5)});
+ }
+ flower.visible=true;flower.position.set(0,-2.3,10);flower.scale.setScalar(1.5);
+ flameGroup.visible=true;updateFlames(1,runClock);
+ flowerFlightStart=flower.position.clone();flowerFlightEnd=new THREE.Vector3(18,15,-38);
+ camera.position.set(0,5,26);camera.lookAt(0,0,0);
+ ui.cinematicTitle.textContent='100% — VELOCIDADE DA LUZ';
+ ui.cinematicSubtitle.textContent='FLASH! A TERRA FOI DESTRUÍDA.';
+ ui.cinematicProgress.style.width='100%';
+ ui.flash.style.opacity='.98';
+}
+function updateDestruction(dt){
+ destroyClock+=dt;
+ ui.flash.style.opacity=String(Math.max(0,.98-destroyClock*1.65));
+ for(const fragment of earthFragments){
+  fragment.mesh.position.addScaledVector(fragment.velocity,dt);
+  fragment.mesh.rotation.x+=fragment.spin.x*dt;fragment.mesh.rotation.y+=fragment.spin.y*dt;fragment.mesh.rotation.z+=fragment.spin.z*dt;
+  fragment.velocity.multiplyScalar(Math.pow(.99,dt*60));
+ }
+ const p=THREE.MathUtils.clamp(destroyClock/4.6,0,1),eased=p*p*(3-2*p);
+ if(flowerFlightStart&&flowerFlightEnd){
+  flower.position.lerpVectors(flowerFlightStart,flowerFlightEnd,eased);
+  flower.rotation.z=eased*3.8;flower.scale.setScalar(1.5+eased*.8);
+ }
+ camera.position.lerp(new THREE.Vector3(9+eased*7,7+eased*8,26-eased*15),dt*.55);
+ camera.lookAt(5+eased*10,4+eased*8,-8-eased*18);
+ if(destroyClock>5.2){
+  state='finished';ui.cinematicHud.style.display='none';hide(ui.hud);show(ui.finish);ui.flash.style.opacity='0';
+ }
+}
 function setCamera(dt){
+ const progress=speedProgress();
  const desired=curveHeading(distance)+Math.sin(distance*.006)*.045;
  cameraYaw=THREE.MathUtils.damp(cameraYaw,desired,2.4,dt);
  const rightX=Math.cos(cameraYaw),rightZ=Math.sin(cameraYaw);
  const backX=-Math.sin(cameraYaw),backZ=Math.cos(cameraYaw);
- camera.position.set(flower.position.x+rightX*4.2+backX*4.2,5.2,rightZ*4.2+backZ*4.2);
+ const zoom=7.2+progress*24;
+ const height=5.2+progress*8.5;
+ camera.position.set(flower.position.x+rightX*(zoom*.55)+backX*zoom,height,rightZ*(zoom*.55)+backZ*zoom);
  camera.lookAt(flower.position.x+Math.sin(cameraYaw)*7,1.35,-Math.cos(cameraYaw)*7);
  sprite.rotation.y=-cameraYaw;
 }
 function resetRun(){
+ clearCinematic();flower.visible=true;flower.scale.setScalar(1);flower.rotation.set(0,0,0);flameGroup.visible=false;
  for(const o of obstacles)world.remove(o.mesh);
  obstacles.length=0;spawnZ=-70;for(let i=0;i<6;i++)spawnWave();
- speed=0;distance=0;jumpY=0;jumpV=0;autoCooldown=0;autoTargetX=0;cameraYaw=0;
+ speed=0;worldSpeed=5;distance=0;jumpY=0;jumpV=0;runClock=0;frameClock=0;autoCooldown=0;autoTargetX=0;cameraYaw=0;
  for(const dash of roadDashes)dash.userData.pathZ=dash.userData.initialPathZ;
  for(const prop of scenery){prop.userData.pathZ=prop.userData.initialPathZ;rebuildSceneryProp(prop,themeFor(distance-prop.userData.pathZ));}
  flower.position.set(0,0,0);world.rotation.y=0;
  refreshPathObjects();
- ui.speed.textContent='0';ui.distance.textContent='0';
- state='ready';hide(ui.menu);hide(ui.over);hide(ui.hud);
+ ui.speed.textContent='0';ui.distance.textContent='0';ui.theme.textContent=themeFor(0).name;ui.speedProgress.textContent='0% da luz';
+ state='ready';hide(ui.menu);hide(ui.over);hide(ui.finish);hide(ui.hud);
  ui.mode.textContent=mode==='auto'?'Modo automático · desvio inteligente':'Modo manual';
  show(ui.start);ui.hint.style.display=mode==='auto'?'none':'block';
  setCamera(0)
 }
-function begin(){if(state!=='ready')return;state='running';hide(ui.start);show(ui.hud);last=performance.now()}
+function begin(){if(state!=='ready')return;state='running';speed=START_SPEED_KMH;hide(ui.start);show(ui.hud);last=performance.now()}
 function endRun(){
  if(state!=='running')return;
  state='over';record=Math.max(record,Math.floor(distance));
@@ -293,7 +457,7 @@ function autoThink(){
    autoTargetX=safeLanes.reduce((best,lane)=>Math.abs(lane-flower.position.x)<Math.abs(best-flower.position.x)?lane:best,safeLanes[0]);
   }else{
    autoTargetX=nearestLane;
-   const jumpTriggerDistance=Math.max(.15,(speed/3.6)*.42);
+   const jumpTriggerDistance=Math.max(.15,worldSpeed*.42);
    const imminent=upcoming.some(o=>Math.abs(flower.position.x-o.mesh.position.x)<obstacleHalfWidth(o.type)+.72&&o.z>-jumpTriggerDistance&&o.z<2);
    if(imminent&&jumpY<.05&&autoCooldown<=0){jumpV=9.2;autoCooldown=.82}
   }
@@ -302,11 +466,19 @@ function autoThink(){
  }
 }
 function update(dt){
+ if(state==='earth'){updateEarthCinematic(dt);return}
+ if(state==='destroying'){updateDestruction(dt);return}
  if(state!=='running')return;
- speed=Math.min(215,speed+dt*3.7);
- const worldSpeed=speed/3.6;
+ runClock+=dt;
+ speed=Math.min(LIGHT_SPEED_KMH,speed*Math.pow(SPEED_GROWTH_PER_SECOND,dt));
+ const progress=speedProgress();
+ if(speed>=LIGHT_SPEED_KMH*.99){startEarthCinematic();return}
+ worldSpeed=5+Math.pow(progress,2)*115;
  distance+=worldSpeed*dt;
- ui.speed.textContent=Math.round(speed);ui.distance.textContent=Math.floor(distance);
+ ui.speed.textContent=formatSpeed(speed);ui.distance.textContent=Math.floor(distance);
+ ui.theme.textContent=themeFor(distance).name;
+ ui.speedProgress.textContent=(progress*100).toFixed(1)+'% da luz';
+ updateFlames(progress,runClock);
 
  frameClock+=dt;
  if(frameClock>.105){

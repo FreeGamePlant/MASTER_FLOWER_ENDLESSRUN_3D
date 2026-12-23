@@ -263,6 +263,30 @@ function rebuildSceneryProp(g,theme){
   if(rand(7)>.23){tree(0,0,.95+rand(8)*.75);tree(2.5,-1,.75+rand(9)*.45);tree(-2.5,-2,.8+rand(10)*.4)}
   else{const rock=new THREE.Mesh(new THREE.DodecahedronGeometry(1.35,0),mat(0x77796f));rock.position.set(0,.7,0);rock.scale.set(1.4,.7,1);g.add(rock);tree(2.1,-1,.95)}
  }
+ // Objetos pequenos e exclusivos de cada bioma dão escala e profundidade ao cenário.
+ if(theme.id==='city'){
+  const pole=new THREE.Mesh(new THREE.CylinderGeometry(.09,.13,6.5,8),mat(0x45464c));pole.position.set(side<0?2.9:-2.9,3.25,0);g.add(pole);
+  const arm=box(1.25,.12,.12,0x45464c,side<0?3.45:-3.45,6.25,0);
+  const lamp=new THREE.Mesh(new THREE.BoxGeometry(.65,.2,.38),new THREE.MeshStandardMaterial({color:0xffd49a,emissive:0xff9b50,emissiveIntensity:.7}));
+  lamp.position.set(side<0?3.95:-3.95,6.15,0);g.add(lamp);
+  if(rand(15)>.45){
+   const signPost=new THREE.Mesh(new THREE.CylinderGeometry(.055,.055,2.2,6),mat(0x59636a));signPost.position.set(side<0?-2.5:2.5,1.1,2.8);g.add(signPost);
+   box(1.05,.65,.09,0x287d78,side<0?-2.5:2.5,2.25,2.8);
+   box(.62,.08,.11,0xf2e8cc,side<0?-2.5:2.5,2.25,2.86);
+  }
+ }else if(theme.id==='rural'){
+  const pole=new THREE.Mesh(new THREE.CylinderGeometry(.1,.15,5.2,7),mat(0x75583a));pole.position.set(side<0?3:-3,2.6,-2.5);g.add(pole);
+  for(let y=3.1;y<=4.3;y+=1.2)box(1.25,.1,.12,0x6a5038,side<0?3:-3,y,-2.5);
+  box(.55,.7,.55,0x7c4b2e,side<0?-2.5:2.5,.35,1.6);
+  box(.62,.12,.62,0xc8a66d,side<0?-2.5:2.5,.72,1.6);
+ }else if(theme.id==='farm'){
+  for(let x=-3.2;x<=3.2;x+=1.6){box(.12,1.1,.12,0x78583b,x,.55,3.0)}
+  box(6.5,.12,.12,0x78583b,0,.78,3.0);
+  const bale=new THREE.Mesh(new THREE.CylinderGeometry(.72,.72,1.25,10),mat(0xc2a45e));bale.rotation.z=Math.PI/2;bale.position.set(side<0?3.0:-3.0,.72,-3);g.add(bale);
+ }else{
+  const bush=new THREE.Mesh(new THREE.IcosahedronGeometry(.8,1),mat(0x365b40));bush.position.set(side<0?3:-3,.55,2.2);bush.scale.set(1.5,.8,1.2);g.add(bush);
+  if(rand(22)>.55){const log=new THREE.Mesh(new THREE.CylinderGeometry(.32,.36,2.8,8),mat(0x72513a));log.rotation.z=Math.PI/2;log.position.set(0,.35,3.2);g.add(log)}
+ }
 }
 for(let z=-20;z>-620;z-=24){addSceneryProp(-14-Math.random()*6,z,0);addSceneryProp(14+Math.random()*6,z-10,1)}
 function makeObstacle(type,x,z){const g=new THREE.Group();let body;

@@ -79,6 +79,7 @@ ASSETS.forEach((url,index)=>{
  },undefined,()=>console.warn('Não foi possível carregar o frame do Master Flower:',url));
 });
 
+let speed=0;
 const obstacles=[];const scenery=[];
 const LANES=[-4,0,4];
 function obstacleHalfWidth(type){
@@ -107,7 +108,7 @@ let spawnZ=-75;function spawnWave(){const lanes=[-4,0,4];const lane=lanes[Math.f
 for(let i=0;i<5;i++)spawnWave();
 
 const ui={menu:document.querySelector('#menu'),start:document.querySelector('#start'),over:document.querySelector('#gameover'),hud:document.querySelector('#hud'),speed:document.querySelector('#speed'),distance:document.querySelector('#distance'),mode:document.querySelector('#modeLabel'),result:document.querySelector('#result'),hint:document.querySelector('#mobileHint')};
-let state='menu',mode='manual',speed=0,distance=0,jumpY=0,jumpV=0,last=performance.now(),cameraYaw=0,autoCooldown=0,autoTargetX=0;
+let state='menu',mode='manual',distance=0,jumpY=0,jumpV=0,last=performance.now(),cameraYaw=0,autoCooldown=0,autoTargetX=0;
 const recordKey='fgp_master_flower_endless_record_v1';let record=0;try{record=Number(localStorage.getItem(recordKey)||0)}catch(error){console.warn('Armazenamento local indisponível.',error)}
 function show(el){el.classList.remove('hidden')}function hide(el){el.classList.add('hidden')}
 function setCamera(dt){const desired= Math.sin(distance*.00135)*.38 + (Math.floor(distance/170)%2===0?0:.22);cameraYaw=THREE.MathUtils.damp(cameraYaw,desired,1.5,dt);const radius=10.5;camera.position.set(Math.sin(cameraYaw)*radius+4.2,5.2,Math.cos(cameraYaw)*radius+4.2);camera.lookAt(0,1.35,-7)}

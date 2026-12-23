@@ -26,7 +26,7 @@ async function loadCore({ coreURL, wasmURL }) {
   if (typeof createFFmpegCore !== "function") throw ERROR_IMPORT_FAILURE;
 
   const resolvedWasmURL = wasmURL || coreURL.replace(/\.js(?:[?#].*)?$/, ".wasm");
-  const workerURL = "";
+  const workerURL = coreURL.replace(/\.js$/g, ".worker.js");
   const mainScriptUrlOrBlob =
     coreURL + "#" + btoa(JSON.stringify({ wasmURL: resolvedWasmURL, workerURL }));
 
@@ -110,7 +110,7 @@ async function processMessage(event) {
     self.postMessage({ id, type, data: result }, transfer);
   } catch (error) {
     const messageText = error && error.message ? error.message : String(error);
-    self.postMessage({ id, type: FFMessageType.ERROR, data: new Error(messageText) });
+    self.postMessage({ id, type: FFMessageType.ERROR, data: messageText });
   }
 }
 

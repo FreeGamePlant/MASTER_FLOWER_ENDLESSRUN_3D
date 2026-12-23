@@ -635,7 +635,7 @@ function updatePedestrians(dt){
   if(Math.abs(p.pathZ)<1.05&&Math.abs(flower.position.x-g.position.x)<1.05&&jumpY<1.15)ragdollPedestrian(p,flower.position.x>=g.position.x?1:-1);
  }
 }
-for(let i=0;i<22;i++)createPedestrian((Math.random()-.5)*5.8,-24-i*25-Math.random()*12);
+
 function makeObstacle(type,x,z){
  const g=new THREE.Group();g.userData.wheels=[];g.userData.breakables=[];
  const addBox=(w,h,d,color,x0,y,z0)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(color));m.position.set(x0,y,z0);g.add(m);return m};
@@ -916,6 +916,7 @@ const CAMERA_SHOTS=[
  {side:0,back:15.5,height:3.1,yaw:0,fov:70,look:0,roll:0}
 ];
 const cameraRig={side:4.2,back:7.2,height:5.2,yaw:0,fov:48,look:0,roll:0};
+for(let i=0;i<22;i++)createPedestrian((Math.random()-.5)*5.8,-24-i*25-Math.random()*12);
 let cinematicClock=0,orbitAngle=0,orbitLaps=0,destroyClock=0,earthObject=null,earthBall=null,orbitLine=null,cinematicGroup=null,spaceStars=null,earthFragments=[],flowerFlightStart=null,flowerFlightEnd=null;
 const recordKey='fgp_master_flower_endless_record_v1';let record=0;try{record=Number(localStorage.getItem(recordKey)||0)}catch(error){console.warn('Armazenamento local indisponível.',error)}
 function show(el){el.classList.remove('hidden')}function hide(el){el.classList.add('hidden')}

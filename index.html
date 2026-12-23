@@ -968,7 +968,7 @@ function updateSpeedMilestones(dt){
   if(speedMilestoneTimer<=0){
    if(speedMilestonePhase==='hold'){
     ui.speedMilestone.classList.remove('enter');ui.speedMilestone.classList.add('exit');
-    speedMilestonePhase='exit';speedMilestoneTimer=.42;
+    speedMilestonePhase='exit';speedMilestoneTimer=.3;
    }else{
     ui.speedMilestone.classList.remove('exit');ui.speedMilestone.style.visibility='hidden';
     speedMilestoneActive=false;speedMilestonePhase='idle';
@@ -981,7 +981,7 @@ function updateSpeedMilestones(dt){
   ui.speedMilestoneValue.textContent=item.detail;
   ui.speedMilestone.style.visibility='visible';
   ui.speedMilestone.classList.remove('exit');ui.speedMilestone.classList.add('enter');
-  speedMilestoneActive=true;speedMilestonePhase='hold';speedMilestoneTimer=1.65;
+  speedMilestoneActive=true;speedMilestonePhase='hold';speedMilestoneTimer=1.2;
  }
 }
 

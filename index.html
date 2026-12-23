@@ -7,6 +7,15 @@
 <title>MASTER FLOWER ENDLESS RUN 3D — FGP</title>
 <style>
 :root{color-scheme:dark;font-family:Inter,system-ui,Segoe UI,sans-serif}*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101522}body{touch-action:manipulation}#game{position:fixed;inset:0}canvas{display:block;width:100%;height:100%}.hud{position:fixed;inset:16px 16px auto;display:flex;justify-content:space-between;gap:12px;pointer-events:none;z-index:3}.metric{background:#111827d9;border:1px solid #ffffff24;border-radius:13px;padding:9px 13px;min-width:112px;backdrop-filter:blur(8px);box-shadow:0 5px 20px #0003}.metric small{display:block;color:#b9c4d5;font-size:10px;letter-spacing:.13em;font-weight:800}.metric strong{display:block;font-size:clamp(20px,4vw,30px);line-height:1.2;font-variant-numeric:tabular-nums}.metric span{font-size:12px;color:#cbd5e1}.overlay{position:fixed;inset:0;display:grid;place-items:center;z-index:5;background:linear-gradient(180deg,#0b1222a8,#0b1222c9);padding:20px}.panel{width:min(440px,100%);text-align:center;background:#111827ed;border:1px solid #ffffff24;border-radius:24px;padding:27px 22px;box-shadow:0 22px 80px #0008}.brand{font-size:clamp(26px,7vw,42px);font-weight:1000;letter-spacing:-.05em;margin:0}.sub{color:#aab7ca;margin:5px 0 22px}.btn{display:block;width:100%;border:0;border-radius:13px;padding:15px 16px;margin-top:11px;font-weight:900;font-size:15px;color:#101522;background:#f5d34e;cursor:pointer}.btn.secondary{background:#263449;color:#f7fafc;border:1px solid #ffffff20}.hint{color:#aab7ca;font-size:12px;margin:17px 0 0}.hidden{display:none!important}.corner-tag{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:2;color:#e5e7ebaa;font-size:11px;letter-spacing:.08em;pointer-events:none}.mobile-hint{position:fixed;bottom:25px;right:16px;color:#fff9;background:#111827a8;border-radius:10px;padding:8px 11px;font-size:11px;pointer-events:none;z-index:3}
+.cinematic-hud{position:fixed;left:50%;top:22px;transform:translateX(-50%);z-index:4;width:min(540px,calc(100% - 32px));text-align:center;color:#fff;text-shadow:0 3px 18px #000;font-weight:900;pointer-events:none}
+.cinematic-hud strong{display:block;font-size:clamp(20px,5vw,34px);letter-spacing:.05em}
+.cinematic-hud span{display:block;font-size:12px;letter-spacing:.18em;color:#ffd8a7;margin-top:5px}
+.cinematic-progress{height:8px;border-radius:99px;background:#ffffff30;overflow:hidden;margin:12px auto 0;max-width:360px;border:1px solid #ffffff50}
+.cinematic-progress i{display:block;height:100%;width:99%;background:linear-gradient(90deg,#ff8b38,#fff2a3);box-shadow:0 0 18px #ffb04d}
+#flashOverlay{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:20}
+#cinematicHud{display:none}
+#finish .panel{border-color:#ffcc7a66;background:#171522f2}
+#finish .brand{color:#ffe0a0}
 </style>
 </head>
 <body>
@@ -14,6 +23,7 @@
 <div class="hud hidden" id="hud">
  <div class="metric"><small>VELOCIDADE</small><strong id="speed">0</strong><span>km/h</span></div>
  <div class="metric" style="text-align:right"><small>DISTÂNCIA</small><strong id="distance">0</strong><span>metros</span></div>
+ <div class="metric" style="text-align:center"><small>AMBIENTE</small><strong id="themeLabel" style="font-size:18px">Cidade</strong><span id="speedProgress">0% da luz</span></div>
 </div>
 <div class="overlay" id="menu"><div class="panel">
  <p class="brand">🌻 MASTER FLOWER</p><p class="sub">ENDLESS RUN 3D · FGP</p>
@@ -34,6 +44,15 @@
  <button class="btn secondary" id="back">VOLTAR AO MENU</button>
 </div></div>
 <div class="mobile-hint" id="mobileHint">TOQUE PARA PULAR</div>
+<div class="cinematic-hud" id="cinematicHud"><strong id="cinematicTitle">99% DA VELOCIDADE DA LUZ</strong><span id="cinematicSubtitle">A TERRA ESTÁ NO CAMINHO...</span><div class="cinematic-progress"><i id="cinematicProgress"></i></div></div>
+<div id="flashOverlay"></div>
+<div class="overlay hidden" id="finish"><div class="panel">
+ <p class="brand">🌌 FIM DE JOGO</p><p class="sub">MASTER FLOWER ALCANÇOU A VELOCIDADE DA LUZ.</p>
+ <p style="font-size:36px;margin:10px">☠️🌻✨</p>
+ <p style="color:#dbe5f2;line-height:1.7">A Terra foi destruída. Master Flower saiu voando pelo espaço. A entrega FGP chegou ao limite.</p>
+ <button class="btn" id="finishRetry">↻ JOGAR NOVAMENTE</button>
+ <button class="btn secondary" id="finishMenu">VOLTAR AO MENU</button>
+</div></div>
 <div class="corner-tag">FREE GAME PLANT · FGP</div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
 <script type="module">
@@ -45,12 +64,25 @@ const ASSETS=[
  'https://raw.githubusercontent.com/FreeGamePlant/MASTER_FLOWER_ENDLESSRUN_3D/main/fgp%20walk_20260711172113.png'
 ];
 const mount=document.querySelector('#game');
-const scene=new THREE.Scene();scene.background=new THREE.Color(0x9bc8e7);scene.fog=new THREE.Fog(0x9bc8e7,48,155);
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x5c456d);
+scene.fog=new THREE.Fog(0xc36f67,90,260);
 const camera=new THREE.PerspectiveCamera(48,innerWidth/innerHeight,.1,260);
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
 renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;mount.appendChild(renderer.domElement);
-scene.add(new THREE.HemisphereLight(0xe8f5ff,0x65705d,2.0));
-const sun=new THREE.DirectionalLight(0xfff0cf,2.3);sun.position.set(-12,25,12);sun.castShadow=true;sun.shadow.mapSize.set(512,512);scene.add(sun);
+scene.add(new THREE.HemisphereLight(0xffd3b0,0x3a354d,1.65));
+const sun=new THREE.DirectionalLight(0xffa36c,2.4);sun.position.set(-38,12,-120);sun.castShadow=true;sun.shadow.mapSize.set(512,512);scene.add(sun);
+
+// Céu de crepúsculo: gradiente contínuo, disco solar e brilho próximo ao horizonte.
+const sky=new THREE.Mesh(new THREE.SphereGeometry(700,32,20),new THREE.ShaderMaterial({
+ side:THREE.BackSide,depthWrite:false,
+ vertexShader:"varying vec3 vDirection; void main(){vDirection=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}",
+ fragmentShader:"varying vec3 vDirection; void main(){float h=normalize(vDirection).y;vec3 zenith=vec3(0.16,0.18,0.34);vec3 middle=vec3(0.43,0.29,0.42);vec3 horizon=vec3(0.91,0.42,0.29);vec3 low=vec3(0.22,0.20,0.31);vec3 c=mix(low,horizon,smoothstep(-0.18,0.04,h));c=mix(c,middle,smoothstep(0.04,0.28,h));c=mix(c,zenith,smoothstep(0.28,0.82,h));gl_FragColor=vec4(c,1.0);}"
+}));scene.add(sky);
+const sunsetSun=new THREE.Mesh(new THREE.SphereGeometry(7,24,16),new THREE.MeshBasicMaterial({color:0xffa45e}));
+sunsetSun.position.set(-58,15,-205);scene.add(sunsetSun);
+const sunGlow=new THREE.Mesh(new THREE.SphereGeometry(13,20,12),new THREE.MeshBasicMaterial({color:0xff744f,transparent:true,opacity:.16,side:THREE.BackSide}));
+sunGlow.position.copy(sunsetSun.position);scene.add(sunGlow);
 const world=new THREE.Group();scene.add(world);
 const mat=(color,roughness=.85)=>new THREE.MeshStandardMaterial({color,roughness});
 const roadMat=mat(0x343a43),sideMat=mat(0x9ba4a8),lineMat=mat(0xf4df9a),grassMat=mat(0x648b58),white=mat(0xe8e9e5);
@@ -76,6 +108,7 @@ function createRibbon(width,y,zNear,zFar,rows,material,lateralOffset=0){
 const roadRibbon=createRibbon(13,-.06,25,-225,100,roadMat);
 const sidewalkLeft=createRibbon(2,.02,25,-225,100,sideMat,-7.5);
 const sidewalkRight=createRibbon(2,.02,25,-225,100,sideMat,7.5);
+const terrainRibbon=createRibbon(520,-.24,25,-225,100,grassMat);
 function refreshRibbon(ribbon){
  for(let i=0;i<=ribbon.rows;i++){
   const t=i/ribbon.rows,z=ribbon.zNear+(ribbon.zFar-ribbon.zNear)*t;
@@ -99,7 +132,15 @@ for(let z=20;z>-190;z-=9){
  const dash=new THREE.Mesh(new THREE.BoxGeometry(.13,.025,4),lineMat);
  dash.userData.pathZ=z;dash.userData.initialPathZ=z;world.add(dash);roadDashes.push(dash);
 }
-const ground=new THREE.Mesh(new THREE.PlaneGeometry(300,300),grassMat);ground.rotation.x=-Math.PI/2;ground.position.set(0,-.22,-80);world.add(ground);
+// Silhuetas distantes mantêm o horizonte preenchido mesmo quando o percurso se estende.
+const horizonMaterial=mat(0x51475c);
+for(let i=0;i<38;i++){
+ const hill=new THREE.Mesh(new THREE.SphereGeometry(1,10,8),horizonMaterial);
+ const x=-245+i*13.2;
+ hill.position.set(x,-9,-188-(i%4)*8);
+ hill.scale.set(10+(i%5)*2,18+(i%7)*2,12+(i%3)*3);
+ world.add(hill);
+}
 
 const flower=new THREE.Group();scene.add(flower);
 const flowerMat=new THREE.MeshBasicMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide});
@@ -146,7 +187,7 @@ function makeObstacle(type,x,z){const g=new THREE.Group();let body;
 }
 let spawnZ=-75;function spawnWave(){const lanes=[-4,0,4];const lane=lanes[Math.floor(Math.random()*lanes.length)];const types=['car','car','truck','crate','barrier'];makeObstacle(types[Math.floor(Math.random()*types.length)],lane,spawnZ);spawnZ-=34+(speed/215)*18+Math.random()*10}
 function refreshPathObjects(){
- refreshRibbon(roadRibbon);refreshRibbon(sidewalkLeft);refreshRibbon(sidewalkRight);
+ refreshRibbon(roadRibbon);refreshRibbon(sidewalkLeft);refreshRibbon(sidewalkRight);refreshRibbon(terrainRibbon);
  for(const dash of roadDashes){
   const z=dash.userData.pathZ,routeS=distance-z,heading=curveHeading(routeS);
   dash.position.set(pathOffset(z),.015,z);dash.rotation.y=-heading;

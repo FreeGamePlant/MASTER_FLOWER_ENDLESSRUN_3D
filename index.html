@@ -112,15 +112,15 @@ function createRibbon(width,y,zNear,zFar,rows,material,lateralOffset=0){
  geometry.setAttribute('position',new THREE.BufferAttribute(positions,3));
  geometry.setIndex(indices);
  const mesh=new THREE.Mesh(geometry,material);
- mesh.position.y=y;mesh.receiveShadow=true;world.add(mesh);
+ mesh.position.y=0;mesh.receiveShadow=true;world.add(mesh);
  return {geometry,positions,width,y,zNear,zFar,rows,lateralOffset};
 }
 const roadRibbon=createRibbon(13,-.06,25,-620,240,roadMat);
 const sidewalkLeft=createRibbon(2,.02,25,-620,240,sideMat,-7.5);
 const sidewalkRight=createRibbon(2,.02,25,-620,240,sideMat,7.5);
 const terrainRibbon=createRibbon(900,-.24,25,-620,240,grassMat);
-const roadEdgeLeft=createRibbon(.12,.025,25,-620,240,lineMat,-6.35);
-const roadEdgeRight=createRibbon(.12,.025,25,-620,240,lineMat,6.35);
+const roadEdgeLeft=createRibbon(.12,-.035,25,-620,240,lineMat,-6.35);
+const roadEdgeRight=createRibbon(.12,-.035,25,-620,240,lineMat,6.35);
 function refreshRibbon(ribbon){
  for(let i=0;i<=ribbon.rows;i++){
   const t=i/ribbon.rows,z=ribbon.zNear+(ribbon.zFar-ribbon.zNear)*t;
@@ -368,6 +368,9 @@ function makeObstacle(type,x,z){
   const base=addBox(.85,.12,.85,0x33373c,0,.06,0);
   const cone=new THREE.Mesh(new THREE.ConeGeometry(.4,1.15,8),mat(0xf07834));cone.position.y=.68;g.add(cone);
   addBox(.46,.13,.46,0xf4e9d7,0,.64,0);
+ }else if(type==='barrier'){
+  addBox(3.1,1.05,.45,0xe5e5df,0,.55,0);
+  for(let x=-1.05;x<=1.05;x+=1.05)addBox(.45,1.1,.48,0xe35b3f,x,.55,0);
  }else if(type==='roadwork'){
   addBox(3.15,.85,.42,0xe5e5df,0,.65,0);
   for(let x=-1.05;x<=1.05;x+=1.05)addBox(.42,.92,.46,0xe35b3f,x,.65,0);
@@ -404,7 +407,7 @@ function refreshPathObjects(){
  for(const dash of roadDashes){
   const z=dash.userData.pathZ,routeS=distance-z,heading=curveHeading(routeS);
   const lane=dash.userData.laneOffset||0;
-  dash.position.set(pathOffset(z)+lane*Math.cos(heading),.015,z+lane*Math.sin(heading));dash.rotation.y=-heading;
+  dash.position.set(pathOffset(z)+lane*Math.cos(heading),-.035,z+lane*Math.sin(heading));dash.rotation.y=-heading;
  }
  for(const building of scenery){
   const z=building.userData.pathZ,routeS=distance-z,heading=curveHeading(routeS),side=building.userData.pathBaseX;
@@ -668,7 +671,14 @@ function update(dt){
 
  spawnZ+=worldSpeed*dt;
  for(const dash of roadDashes){dash.userData.pathZ+=worldSpeed*dt;if(dash.userData.pathZ>24)dash.userData.pathZ-=630}
- for(const prop of scenery){prop.userData.pathZ+=worldSpeed*dt;if(prop.userData.pathZ>25){prop.userData.pathZ-=650;rebuildSceneryProp(prop,themeFor(distance-prop.userData.pathZ))}}
+ for(const prop of scenery){
+  prop.userData.pathZ+=worldSpeed*dt;
+  if(prop.userData.pathZ>25){
+   prop.userData.pathZ-=650;
+   const nextTheme=themeFor(distance-prop.userData.pathZ);
+   if(prop.userData.theme!==nextTheme.id)rebuildSceneryProp(prop,nextTheme);
+  }
+ }
 
  for(const o of obstacles){
   const previousZ=o.z;

@@ -1025,17 +1025,18 @@ function resetAutoRecording(){
  ui.convertMp4.disabled=true;ui.convertMp4.classList.remove('hidden');ui.downloadWebm.disabled=true;ui.downloadWebm.textContent='BAIXAR VÍDEO';setConversionProgress(0,'Aguardando a finalização da gravação',false);
 }
 function getRecordingTypeCandidates(){
- const canCheck=typeof MediaRecorder.isTypeSupported==='function';
- const mp4Candidates=['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4;codecs=avc1,mp4a.40.2','video/mp4'];
+ // isTypeSupported() é apenas uma indicação. Alguns navegadores aceitam MP4 nessa consulta,
+ // mas falham ao iniciar o codificador H.264/AAC. Use WebM para a captura confiável;
+ // a conversão para MP4 acontece depois, pelo FFmpeg.
  const webmCandidates=['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'];
- if(!canCheck)return webmCandidates;
- return [...mp4Candidates,...webmCandidates].filter(type=>MediaRecorder.isTypeSupported(type));
+ if(typeof MediaRecorder.isTypeSupported!=='function')return webmCandidates;
+ return webmCandidates.filter(type=>MediaRecorder.isTypeSupported(type));
 }
 function startAutoRecording(){
  resetAutoRecording();if(mode!=='auto')return;
  if(!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream){autoRecordingError='Este navegador não oferece captura de vídeo. A partida continuará normalmente.';return}
  const candidates=getRecordingTypeCandidates();
- if(!candidates.length){autoRecordingError='Este navegador não oferece MP4 nem WebM para gravação.';return}
+ if(!candidates.length){autoRecordingError='Este navegador não oferece um formato WebM compatível para gravação.';return}
  try{
   recordingCanvas=document.createElement('canvas');recordingCanvas.width=renderer.domElement.width;recordingCanvas.height=renderer.domElement.height;recordingContext=recordingCanvas.getContext('2d',{alpha:false});
   if(!recordingContext)throw new Error('Não foi possível criar a superfície de captura.');
@@ -1045,7 +1046,7 @@ function startAutoRecording(){
   for(const mimeType of candidates){
    let candidate=null;
    try{
-    candidate=new MediaRecorder(autoRecordingStream,{mimeType,videoBitsPerSecond:4500000,audioBitsPerSecond:160000});
+    candidate=new MediaRecorder(autoRecordingStream,{mimeType,videoBitsPerSecond:4500000});
     candidate.ondataavailable=event=>{if(event.data&&event.data.size>0)autoRecordingChunks.push(event.data)};
     candidate.onerror=event=>{autoRecordingError='A gravação foi interrompida pelo navegador.';console.warn('Falha na gravação automática.',event.error||event)};
     candidate.onstop=()=>{
@@ -1539,8 +1540,8 @@ function resetRun(){
  refreshPathObjects();
  ui.speed.textContent='0';ui.distance.textContent='0';ui.theme.textContent=themeFor(0).name;ui.speedProgress.textContent='0% da luz';
  state='ready';hide(ui.menu);hide(ui.over);hide(ui.finish);hide(ui.hud);
- ui.mode.textContent=mode==='auto'?'Modo automático · gravação MP4 quando compatível':'Modo manual';
- document.querySelector('#start .hint').textContent=mode==='auto'?'Sua corrida será gravada diretamente em MP4 quando o navegador suportar. Caso contrário, será WebM com opção de conversão.':'Também pode pressionar ESPAÇO. O mundo ficará parado até iniciar.';
+ ui.mode.textContent=mode==='auto'?'Modo automático · gravação WebM com conversão para MP4':'Modo manual';
+ document.querySelector('#start .hint').textContent=mode==='auto'?'Sua corrida será gravada em WebM para evitar falhas do codificador. Ao terminar, você poderá converter o vídeo para MP4.':'Também pode pressionar ESPAÇO. O mundo ficará parado até iniciar.';
  show(ui.start);ui.hint.style.display=mode==='auto'?'none':'block';
  setCamera(0)
 }

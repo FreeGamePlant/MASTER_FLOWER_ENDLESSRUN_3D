@@ -202,7 +202,7 @@ function speedProgress(value=speed){
 }
 function formatSpeed(value){return speedFormatter.format(value)}
 function updateFlames(progress,now){
- const intensity=THREE.MathUtils.clamp(progress*1.35,0,1);
+ const intensity=THREE.MathUtils.clamp(visualSpeedIntensity(worldSpeed)*1.18,0,1);
  flameGroup.visible=intensity>.012;flameGlow.intensity=intensity*3.4;
  flameParticles.forEach(({mesh,phase},i)=>{
   const wave=.72+.28*Math.sin(now*9+phase);
@@ -214,8 +214,11 @@ function updateFlames(progress,now){
   mesh.material.opacity=.05+intensity*.82;
  });
 }
+function visualSpeedIntensity(metersPerSecond=worldSpeed){
+ return THREE.MathUtils.clamp(Math.log1p(metersPerSecond/10)/Math.log1p(300/10),0,1);
+}
 function updateSpeedStreaks(metersPerSecond,now){
- const intensity=THREE.MathUtils.clamp((Math.log1p(metersPerSecond/10)/Math.log1p(300/10))-.08,0,1);
+ const intensity=THREE.MathUtils.clamp(visualSpeedIntensity(metersPerSecond)-.08,0,1);
  speedStreakMaterial.opacity=intensity*.72;
  speedStreaks.visible=intensity>.025&&state==='running';
  for(let i=0;i<SPEED_STREAK_COUNT;i++){
@@ -381,7 +384,7 @@ function makeObstacle(type,x,z){
 let spawnZ=-75;
 function spawnWave(){
  const lanes=[-4,0,4],lane=lanes[Math.floor(Math.random()*lanes.length)];
- const theme=themeFor(Math.max(0,-spawnZ)).id;
+ const theme=themeFor(distance-spawnZ).id;
  const typeSets={
   city:['car','car','bus','truck','motorcycle','roadwork','barrel','cone'],
   farm:['tractor','cow','hay','barrel','truck','roadwork'],
@@ -411,7 +414,6 @@ function refreshPathObjects(){
   obstacle.mesh.rotation.y=-heading;
  }
 }
-for(let i=0;i<5;i++)spawnWave();
 
 const ui={menu:document.querySelector('#menu'),start:document.querySelector('#start'),over:document.querySelector('#gameover'),hud:document.querySelector('#hud'),speed:document.querySelector('#speed'),distance:document.querySelector('#distance'),theme:document.querySelector('#themeLabel'),speedProgress:document.querySelector('#speedProgress'),cinematicHud:document.querySelector('#cinematicHud'),cinematicTitle:document.querySelector('#cinematicTitle'),cinematicSubtitle:document.querySelector('#cinematicSubtitle'),cinematicProgress:document.querySelector('#cinematicProgress'),flash:document.querySelector('#flashOverlay'),finish:document.querySelector('#finish'),mode:document.querySelector('#modeLabel'),result:document.querySelector('#result'),hint:document.querySelector('#mobileHint')};
 let state='menu',mode='manual',distance=0,jumpY=0,jumpV=0,last=performance.now(),cameraYaw=0,autoCooldown=0,autoTargetX=0;
@@ -558,7 +560,7 @@ function updateDestruction(dt){
 function setCamera(dt){
  const shot=CAMERA_SHOTS[Math.floor(runClock/8.5)%CAMERA_SHOTS.length];
  for(const key of ['side','back','height','yaw','fov','look'])cameraRig[key]=THREE.MathUtils.damp(cameraRig[key],shot[key],1.5,dt);
- const speedFeel=THREE.MathUtils.clamp(Math.log1p(worldSpeed/10)/Math.log1p(300/10),0,1);
+ const speedFeel=visualSpeedIntensity(worldSpeed);
  const desired=curveHeading(distance)+cameraRig.yaw+Math.sin(distance*.004)*.035;
  cameraYaw=THREE.MathUtils.damp(cameraYaw,desired,2.8,dt);
  const rightX=Math.cos(cameraYaw),rightZ=Math.sin(cameraYaw);
@@ -654,6 +656,7 @@ function update(dt){
  const desiredX=mode==='auto'?autoTargetX:0;
  flower.position.x=THREE.MathUtils.damp(flower.position.x,desiredX,10,dt);
 
+ spawnZ+=worldSpeed*dt;
  for(const dash of roadDashes){dash.userData.pathZ+=worldSpeed*dt;if(dash.userData.pathZ>24)dash.userData.pathZ-=630}
  for(const prop of scenery){prop.userData.pathZ+=worldSpeed*dt;if(prop.userData.pathZ>25){prop.userData.pathZ-=650;rebuildSceneryProp(prop,themeFor(distance-prop.userData.pathZ))}}
 
@@ -673,7 +676,7 @@ function update(dt){
  for(let i=obstacles.length-1;i>=0;i--){
   if(obstacles[i].z>15){world.remove(obstacles[i].mesh);obstacles.splice(i,1)}
  }
- while(obstacles.length<6){spawnZ=Math.min(spawnZ,-75);spawnWave()}
+ while(obstacles.length<6){spawnZ=Math.min(spawnZ,-Math.max(100,worldSpeed*2.3));spawnWave()}
  refreshPathObjects();
  setCamera(dt);
 }

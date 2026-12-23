@@ -326,7 +326,7 @@ function spawnBirdFlock(){
  root.position.set(direction>0?-100:100,26+Math.random()*9,-62-Math.random()*66);
  root.rotation.y=direction>0?0:Math.PI;root.scale.setScalar(.8+Math.random()*.45);
  skyTraffic.add(root);
- birdFlocks.push({mesh:root,birds,direction,speed:11+Math.random()*7,phase:Math.random()*Math.PI*2,age:0});
+ birdFlocks.push({mesh:root,birds,direction,speed:11+Math.random()*7,phase:Math.random()*Math.PI*2,baseY:root.position.y,age:0});
 }
 function updateSkyTraffic(dt){
  aircraftTimer-=dt;
@@ -346,7 +346,7 @@ function updateSkyTraffic(dt){
  for(let i=birdFlocks.length-1;i>=0;i--){
   const flock=birdFlocks[i];flock.age+=dt;
   flock.mesh.position.x+=flock.direction*flock.speed*dt;
-  flock.mesh.position.y+=Math.sin(flock.age*1.8+flock.phase)*.24*dt;
+  flock.mesh.position.y=flock.baseY+Math.sin(flock.age*1.8+flock.phase)*.3;
   for(const bird of flock.birds){
    const flap=Math.sin(flock.age*10+bird.phase)*.58;
    bird.left.rotation.z=flap;bird.right.rotation.z=-flap;
@@ -366,7 +366,7 @@ function clearSkyTraffic(){
 }
 const LANES=[-4,0,4];
 function obstacleHalfWidth(type){
- const widths{truck:1.5,bus:1.5,combi:1.18,pickup:1.18,car:1.05,motorcycle:.72,tractor:1.15,cow:1.12,hay:1.0,log:1.9,barrel:.58,cone:.45,roadwork:1.6,rock:1.15,crate:.85,barrier:1.55};
+ const widths={truck:1.5,bus:1.5,combi:1.18,pickup:1.18,car:1.05,motorcycle:.72,tractor:1.15,cow:1.12,hay:1.0,log:1.9,barrel:.58,cone:.45,roadwork:1.6,rock:1.15,crate:.85,barrier:1.55};
  return widths[type]??.8;
 }
 function obstacleClearance(type){
@@ -538,7 +538,6 @@ function makeObstacle(type,x,z){
 }
 let spawnZ=-75;
 function spawnWave(){
- const lanes=[-4,0,4],lane=lanes[Math.floor(Math.random()*lanes.length)];
  const theme=themeFor(distance-spawnZ).id;
  const typeSets={
   city:['car','car','car','combi','combi','bus','bus','truck','truck','motorcycle','motorcycle','pickup','pickup','roadwork','barrel','cone','barrier'],

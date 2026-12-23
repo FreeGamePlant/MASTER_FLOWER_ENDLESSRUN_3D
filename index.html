@@ -23,7 +23,7 @@
 <body>
 <div id="game"></div>
 <div class="hud hidden" id="hud">
- <div class="metric"><small>VELOCIDADE</small><strong id="speed">0</strong><span>km/h</span></div>
+ <div class="metric"><small>VELOCIDADE</small><strong id="speed">0</strong><span>m/s</span></div>
  <div class="metric" style="text-align:right"><small>DISTÂNCIA</small><strong id="distance">0</strong><span>metros</span></div>
  <div class="metric" style="text-align:center"><small>AMBIENTE</small><strong id="themeLabel" style="font-size:18px">Cidade</strong><span id="speedProgress">0% da luz</span></div>
 </div>
@@ -217,13 +217,13 @@ ASSETS.forEach((url,index)=>{
  },undefined,()=>console.warn('Não foi possível carregar o frame do Master Flower:',url));
 });
 
-const LIGHT_SPEED_KMH=299792.458*3600;
-const START_SPEED_KMH=36;
+const LIGHT_SPEED_MS=299792458;
+const START_SPEED_MS=10;
 const SPEED_GROWTH_PER_SECOND=1.12;
 let speed=0,worldSpeed=10;
 const speedFormatter=new Intl.NumberFormat('pt-BR',{maximumFractionDigits:1,minimumFractionDigits:0});
 function speedProgress(value=speed){
- return THREE.MathUtils.clamp(Math.log(Math.max(START_SPEED_KMH,value)/START_SPEED_KMH)/Math.log(LIGHT_SPEED_KMH/START_SPEED_KMH),0,1);
+ return THREE.MathUtils.clamp(Math.log(Math.max(START_SPEED_MS,value)/START_SPEED_MS)/Math.log(LIGHT_SPEED_MS/START_SPEED_MS),0,1);
 }
 function formatSpeed(value){return speedFormatter.format(value)}
 function updateFlames(progress,now){
@@ -795,14 +795,20 @@ function makeObstacle(type,x,z){
  world.add(g);obstacles.push({mesh:g,type,z,lane:x,hit:false});
 }
 let spawnZ=-75;
+function obstacleDensity(){
+ const ratio=Math.max(1,speed/START_SPEED_MS);
+ return THREE.MathUtils.clamp(Math.log(ratio)/Math.log(LIGHT_SPEED_MS/START_SPEED_MS),0,1);
+}
+function obstacleTargetCount(){return Math.round(4+obstacleDensity()*11)}
 function spawnWave(){
+ const density=obstacleDensity();
  const theme=themeFor(distance-spawnZ).id;
- if(theme==='city'&&Math.random()<.055){
+ if(theme==='city'&&Math.random()<(.012+.043*density)){
   makeObstacle('tower',0,spawnZ);
   spawnZ-=Math.max(72,worldSpeed*1.55);
   return;
  }
- if(Math.random()<.045){
+ if(Math.random()<(.012+.033*density)){
   makeObstacle('train',0,spawnZ);
   spawnZ-=Math.max(90,worldSpeed*1.8);
   return;
@@ -817,15 +823,15 @@ function spawnWave(){
  const types=typeSets[theme]||typeSets.city;
  const shuffledSides=[-4,4].sort(()=>Math.random()-.5);
  const laneOrder=Math.random()<.78?[0,...shuffledSides]:[...LANES].sort(()=>Math.random()-.5);
- const amount=Math.random()<.88?3:2;
+ const amount=density<.16?1:density<.48?(Math.random()<density*1.5?2:1):(Math.random()<(.35+density*.55)?3:2);
  for(let i=0;i<amount;i++){
   const lane=laneOrder[i];
   const stagger=i===0?0:i===1?7+Math.random()*4:14+Math.random()*5;
   const type=types[Math.floor(Math.random()*types.length)];
   makeObstacle(type,lane,spawnZ-stagger);
  }
- const gap=Math.max(30,worldSpeed*.9);
- spawnZ-=gap+Math.random()*Math.max(5,gap*.13);
+ const gap=Math.max(38,worldSpeed*(2.65-density*1.55));
+ spawnZ-=gap+Math.random()*Math.max(7,gap*(.08+density*.08));
 }
 function refreshPathObjects(){
  refreshRibbon(roadRibbon);refreshRibbon(sidewalkLeft);refreshRibbon(sidewalkRight);refreshRibbon(terrainRibbon);refreshRibbon(roadEdgeLeft);refreshRibbon(roadEdgeRight);
@@ -859,7 +865,7 @@ function refreshPathObjects(){
 }
 
 const ui={menu:document.querySelector('#menu'),start:document.querySelector('#start'),over:document.querySelector('#gameover'),hud:document.querySelector('#hud'),speed:document.querySelector('#speed'),distance:document.querySelector('#distance'),theme:document.querySelector('#themeLabel'),speedProgress:document.querySelector('#speedProgress'),cinematicHud:document.querySelector('#cinematicHud'),cinematicTitle:document.querySelector('#cinematicTitle'),cinematicSubtitle:document.querySelector('#cinematicSubtitle'),cinematicProgress:document.querySelector('#cinematicProgress'),flash:document.querySelector('#flashOverlay'),finish:document.querySelector('#finish'),mode:document.querySelector('#modeLabel'),result:document.querySelector('#result'),hint:document.querySelector('#mobileHint')};
-let state='menu',mode='manual',distance=0,jumpY=0,jumpV=0,last=performance.now(),cameraYaw=0,autoCooldown=0,autoTargetX=0;
+let state='menu',mode='manual',distance=0,jumpY=0,jumpV=0,last=performance.now(),cameraYaw=0,autoCooldown=0,autoTargetX=0,cameraShotIndex=0,cameraShotTimer=0;
 const CAMERA_SHOTS=[
  {side:4.2,back:7.2,height:5.2,yaw:0,fov:48,look:0},
  {side:-10.5,back:9.2,height:3.2,yaw:-.2,fov:62,look:-1.1},
@@ -917,7 +923,7 @@ function addSpaceStars(){
 }
 function startEarthCinematic(){
  if(state!=='running')return;
- state='earth';speed=LIGHT_SPEED_KMH*.99;cinematicClock=0;orbitAngle=0;orbitLaps=0;
+ state='earth';speed=LIGHT_SPEED_MS*.99;cinematicClock=0;orbitAngle=0;orbitLaps=0;
  world.visible=false;flower.visible=false;sky.visible=false;sunsetSun.visible=false;sunGlow.visible=false;
  scene.background=new THREE.Color(0x050711);scene.fog=null;
  hide(ui.hud);ui.hint.style.display='none';ui.cinematicHud.style.display='block';speedStreaks.visible=false;
@@ -952,7 +958,7 @@ function updateEarthCinematic(dt){
   ui.cinematicProgress.style.width='99%';
  }else{
   const p=THREE.MathUtils.clamp((cinematicClock-6.5)/1.55,0,1);
-  speed=LIGHT_SPEED_KMH*(.99+.01*p);
+  speed=LIGHT_SPEED_MS*(.99+.01*p);
   orbitAngle+=dt*(11.5+24*p);
   if(earthBall){earthBall.position.set(Math.cos(orbitAngle)*7.5,.35,Math.sin(orbitAngle)*7.5);earthBall.rotation.y=-orbitAngle;}
   ui.cinematicTitle.textContent='MASTER FLOWER: '+(99+p).toFixed(1)+'% DA LUZ';
@@ -1003,8 +1009,8 @@ function updateDestruction(dt){
  }
 }
 function setCamera(dt){
- const shot=CAMERA_SHOTS[Math.floor(runClock/6.5)%CAMERA_SHOTS.length];
- for(const key of ['side','back','height','yaw','fov','look'])cameraRig[key]=THREE.MathUtils.damp(cameraRig[key],shot[key],1.5,dt);
+ const shot=CAMERA_SHOTS[cameraShotIndex];
+ for(const key of ['side','back','height','yaw','fov','look'])cameraRig[key]=THREE.MathUtils.damp(cameraRig[key],shot[key],2.8,dt);
  const speedFeel=visualSpeedIntensity(worldSpeed);
  const desired=curveHeading(distance)+cameraRig.yaw+Math.sin(distance*.004)*.035;
  cameraYaw=THREE.MathUtils.damp(cameraYaw,desired,2.8,dt);
@@ -1031,9 +1037,9 @@ function resetRun(){
  flower.visible=true;flower.scale.setScalar(1);flower.rotation.set(0,0,0);sprite.rotation.set(0,0,0);flameGroup.visible=false;speedStreaks.visible=false;
  for(const o of obstacles)world.remove(o.mesh);
  obstacles.length=0;
- speed=0;worldSpeed=10;distance=0;jumpY=0;jumpV=0;runClock=0;frameClock=0;autoCooldown=0;autoTargetX=0;cameraYaw=0;
+ speed=0;worldSpeed=10;distance=0;jumpY=0;jumpV=0;runClock=0;frameClock=0;autoCooldown=0;autoTargetX=0;cameraYaw=0;cameraShotIndex=0;cameraShotTimer=0;
  Object.assign(cameraRig,{side:4.2,back:7.2,height:5.2,yaw:0,fov:48,look:0});camera.fov=48;camera.updateProjectionMatrix();
- spawnZ=-Math.max(120,worldSpeed*2.3);for(let i=0;i<6;i++)spawnWave();
+ spawnZ=-Math.max(120,worldSpeed*2.3);for(let i=0;i<2;i++)spawnWave();
  for(const dash of roadDashes)dash.userData.pathZ=dash.userData.initialPathZ;
  for(const post of roadReflectors)post.userData.pathZ=post.userData.initialPathZ;
  for(let i=0;i<dustCount;i++){const p=i*3;dustPositions[p]=(Math.random()-.5)*25;dustPositions[p+1]=.15+Math.random()*3.8;dustPositions[p+2]=-95+Math.random()*115;}dustGeometry.attributes.position.needsUpdate=true;
@@ -1047,12 +1053,12 @@ function resetRun(){
  show(ui.start);ui.hint.style.display=mode==='auto'?'none':'block';
  setCamera(0)
 }
-function begin(){if(state!=='ready')return;ensureImpactAudio();state='running';speed=START_SPEED_KMH;hide(ui.start);show(ui.hud);last=performance.now()}
+function begin(){if(state!=='ready')return;ensureImpactAudio();state='running';speed=START_SPEED_MS;hide(ui.start);show(ui.hud);last=performance.now()}
 function endRun(){
  if(state!=='running'&&state!=='trainImpact')return;
  state='over';speedStreaks.visible=false;flameGroup.visible=false;record=Math.max(record,Math.floor(distance));
  try{localStorage.setItem(recordKey,String(record))}catch(error){console.warn('Não foi possível salvar o recorde local.',error)}
- ui.result.innerHTML='Distância: <b>'+Math.floor(distance)+' m</b><br>Velocidade máxima: <b>'+Math.floor(speed)+' km/h</b><br>Recorde: <b>'+record+' m</b>';
+ ui.result.innerHTML='Distância: <b>'+Math.floor(distance)+' m</b><br>Velocidade máxima: <b>'+Math.floor(speed)+' m/s</b><br>Recorde: <b>'+record+' m</b>';
  show(ui.over);hide(ui.hud)
 }
 function jump(){if(state==='ready'){begin();return}if(state!=='running'||mode==='auto')return;if(jumpY<=.03){jumpV=9.2}}
@@ -1091,13 +1097,15 @@ function update(dt){
  if(state!=='running')return;
  impactShake=Math.max(0,impactShake-dt*2.8);
  runClock+=dt;
+ cameraShotTimer+=dt;
+ if(cameraShotTimer>=4.8){cameraShotTimer-=4.8;cameraShotIndex=(cameraShotIndex+1)%CAMERA_SHOTS.length;}
  updateSkyTraffic(dt);
- speed=Math.min(LIGHT_SPEED_KMH,speed*Math.pow(SPEED_GROWTH_PER_SECOND,dt));
+ speed=Math.min(LIGHT_SPEED_MS,speed*Math.pow(SPEED_GROWTH_PER_SECOND,dt));
  const progress=speedProgress();
- if(speed>=LIGHT_SPEED_KMH*.99){startEarthCinematic();return}
- // Até 1.080 km/h, o mundo acompanha a conversão física km/h → m/s.
- // Depois, o movimento visual satura para manter a jogabilidade e o render estáveis.
- worldSpeed=Math.min(speed/3.6,300);
+ if(speed>=LIGHT_SPEED_MS*.99){startEarthCinematic();return}
+ // A velocidade interna agora é m/s; o deslocamento do mundo usa essa mesma unidade.
+ // Depois de 300 m/s, o movimento visual satura para manter a jogabilidade e o render estáveis.
+ worldSpeed=Math.min(speed,300);
  distance+=worldSpeed*dt;
  ui.speed.textContent=formatSpeed(speed);ui.distance.textContent=Math.floor(distance);
  ui.theme.textContent=themeFor(distance).name;
@@ -1199,7 +1207,7 @@ function update(dt){
    world.remove(o.mesh);obstacles.splice(i,1);
   }
  }
- while(obstacles.length<15){spawnZ=Math.min(spawnZ,-Math.max(100,worldSpeed*2.3));spawnWave()}
+ while(obstacles.length<obstacleTargetCount()){spawnZ=Math.min(spawnZ,-Math.max(100,worldSpeed*2.3));spawnWave()}
  refreshPathObjects();
  setCamera(dt);
 }
@@ -1207,7 +1215,7 @@ function restoreMenu(){
  clearCinematic();clearSkyTraffic();clearTrainDebris();world.visible=true;sky.visible=true;sunsetSun.visible=true;sunGlow.visible=true;speedStreaks.visible=false;
  scene.background=new THREE.Color(0x5c456d);scene.fog=new THREE.Fog(0xc36f67,180,680);
  flower.visible=true;flower.position.set(0,0,0);flower.scale.setScalar(1);flower.rotation.set(0,0,0);sprite.rotation.set(0,0,0);flameGroup.visible=false;
- speed=0;worldSpeed=10;distance=0;jumpY=0;jumpV=0;runClock=0;cameraYaw=0;
+ speed=0;worldSpeed=10;distance=0;jumpY=0;jumpV=0;runClock=0;cameraYaw=0;cameraShotIndex=0;cameraShotTimer=0;
  Object.assign(cameraRig,{side:4.2,back:7.2,height:5.2,yaw:0,fov:48,look:0});camera.fov=48;camera.updateProjectionMatrix();
  refreshPathObjects();setCamera(0);
  displayedThemeId='';applyBiomePresentation(themeFor(distance));

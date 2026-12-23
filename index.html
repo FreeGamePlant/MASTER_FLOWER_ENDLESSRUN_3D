@@ -148,6 +148,7 @@ const loader=new THREE.TextureLoader();
 const textures=new Array(ASSETS.length).fill(null);
 const sprite=new THREE.Mesh(new THREE.PlaneGeometry(2.7,3.0),flowerMat);sprite.position.set(0,1.55,0);flower.add(sprite);
 const flameGroup=new THREE.Group();flameGroup.position.set(0,.12,-.18);flower.add(flameGroup);
+const flameGlow=new THREE.PointLight(0xff672d,0,7);flameGlow.position.set(0,.4,-.3);flameGroup.add(flameGlow);
 const flameParticles=[];
 for(let i=0;i<18;i++){
  const material=new THREE.MeshBasicMaterial({color:i%3===0?0xfff3a0:i%3===1?0xff9b32:0xf04a1b,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false});
@@ -180,7 +181,7 @@ function speedProgress(value=speed){
 function formatSpeed(value){return speedFormatter.format(value)}
 function updateFlames(progress,now){
  const intensity=THREE.MathUtils.clamp(progress*1.35,0,1);
- flameGroup.visible=intensity>.012;
+ flameGroup.visible=intensity>.012;flameGlow.intensity=intensity*3.4;
  flameParticles.forEach(({mesh,phase},i)=>{
   const wave=.72+.28*Math.sin(now*9+phase);
   const scale=intensity*wave;
@@ -257,7 +258,7 @@ function makeObstacle(type,x,z){const g=new THREE.Group();let body;
  else{body=new THREE.Mesh(new THREE.BoxGeometry(1.4,2.2,1.4),mat(0x8d8f96));body.position.y=1.1;g.add(body)}
  g.position.set(x,0,z);g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});world.add(g);obstacles.push({mesh:g,type,z,lane:x,hit:false});
 }
-let spawnZ=-75;function spawnWave(){const lanes=[-4,0,4];const lane=lanes[Math.floor(Math.random()*lanes.length)];const types=['car','car','truck','crate','barrier'];makeObstacle(types[Math.floor(Math.random()*types.length)],lane,spawnZ);spawnZ-=34+(speed/215)*18+Math.random()*10}
+let spawnZ=-75;function spawnWave(){const lanes=[-4,0,4];const lane=lanes[Math.floor(Math.random()*lanes.length)];const types=['car','car','truck','crate','barrier'];makeObstacle(types[Math.floor(Math.random()*types.length)],lane,spawnZ);spawnZ-=34+speedProgress()*22+Math.random()*10}
 function refreshPathObjects(){
  refreshRibbon(roadRibbon);refreshRibbon(sidewalkLeft);refreshRibbon(sidewalkRight);refreshRibbon(terrainRibbon);
  for(const dash of roadDashes){
@@ -347,7 +348,7 @@ function startEarthCinematic(){
  const hot=new THREE.Mesh(new THREE.SphereGeometry(.72,10,8),new THREE.MeshBasicMaterial({color:0xff6a25,transparent:true,opacity:.38,blending:THREE.AdditiveBlending,depthWrite:false}));
  earthBall.add(hot,core);
  const tail=new THREE.Mesh(new THREE.ConeGeometry(.34,1.9,8),new THREE.MeshBasicMaterial({color:0xff8a32,transparent:true,opacity:.85,blending:THREE.AdditiveBlending,depthWrite:false}));
- tail.rotation.x=Math.PI/2;tail.position.z=.95;earthBall.add(tail);cinematicGroup.add(earthBall);
+ tail.rotation.x=Math.PI/2;tail.position.z=-.95;earthBall.add(tail);cinematicGroup.add(earthBall);
  cinematicGroup.add(new THREE.PointLight(0xff9a42,3.5,28));
  camera.position.set(0,7.4,19.5);camera.lookAt(0,0,0);
 }
@@ -358,13 +359,13 @@ function updateEarthCinematic(dt){
   orbitAngle+=dt*11.5;
   const laps=Math.floor(orbitAngle/(Math.PI*2));
   if(laps!==orbitLaps){orbitLaps=laps;ui.cinematicSubtitle.textContent='A BOLINHA DE FOGO JÁ DEU '+orbitLaps+' VOLTAS NA TERRA ☠️'}
-  if(earthBall)earthBall.position.set(Math.cos(orbitAngle)*7.5,.35,Math.sin(orbitAngle)*7.5);
+  if(earthBall){earthBall.position.set(Math.cos(orbitAngle)*7.5,.35,Math.sin(orbitAngle)*7.5);earthBall.rotation.y=-orbitAngle;}
   ui.cinematicProgress.style.width='99%';
  }else{
   const p=THREE.MathUtils.clamp((cinematicClock-6.5)/1.55,0,1);
   speed=LIGHT_SPEED_KMH*(.99+.01*p);
   orbitAngle+=dt*(11.5+24*p);
-  if(earthBall)earthBall.position.set(Math.cos(orbitAngle)*7.5,.35,Math.sin(orbitAngle)*7.5);
+  if(earthBall){earthBall.position.set(Math.cos(orbitAngle)*7.5,.35,Math.sin(orbitAngle)*7.5);earthBall.rotation.y=-orbitAngle;}
   ui.cinematicTitle.textContent='MASTER FLOWER: '+(99+p).toFixed(1)+'% DA LUZ';
   ui.cinematicSubtitle.textContent='VELOCIDADE DA LUZ QUASE ALCANÇADA...';
   ui.cinematicProgress.style.width=(99+p)+'%';

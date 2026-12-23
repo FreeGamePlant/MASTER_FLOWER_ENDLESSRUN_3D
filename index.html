@@ -133,12 +133,12 @@ function createRibbon(width,y,zNear,zFar,rows,material,lateralOffset=0){
  mesh.position.y=0;mesh.receiveShadow=true;world.add(mesh);
  return {mesh,geometry,positions,width,y,zNear,zFar,rows,lateralOffset};
 }
-const roadRibbon=createRibbon(13,-.06,25,-620,240,roadMat);
-const sidewalkLeft=createRibbon(2,.02,25,-620,240,sideMat,-7.5);
-const sidewalkRight=createRibbon(2,.02,25,-620,240,sideMat,7.5);
-const terrainRibbon=createRibbon(900,-.24,25,-620,240,grassMat);
-const roadEdgeLeft=createRibbon(.12,-.035,25,-620,240,lineMat,-6.35);
-const roadEdgeRight=createRibbon(.12,-.035,25,-620,240,lineMat,6.35);
+const roadRibbon=createRibbon(13,-.06,150,-620,300,roadMat);
+const sidewalkLeft=createRibbon(2,.02,150,-620,300,sideMat,-7.5);
+const sidewalkRight=createRibbon(2,.02,150,-620,300,sideMat,7.5);
+const terrainRibbon=createRibbon(900,-.24,620,-620,420,grassMat);
+const roadEdgeLeft=createRibbon(.12,-.035,150,-620,300,lineMat,-6.35);
+const roadEdgeRight=createRibbon(.12,-.035,150,-620,300,lineMat,6.35);
 function refreshRibbon(ribbon){
  for(let i=0;i<=ribbon.rows;i++){
   const t=i/ribbon.rows,z=ribbon.zNear+(ribbon.zFar-ribbon.zNear)*t;
@@ -191,6 +191,16 @@ const horizonMaterial=mat(0x51475c),horizonHills=[];
 for(let i=0;i<38;i++){
  const hill=new THREE.Mesh(new THREE.SphereGeometry(1,10,8),horizonMaterial);
  const x=-245+i*13.2,z=-188-(i%4)*8;
+ hill.userData.pathBaseX=x;hill.userData.pathZ=z;
+ hill.position.set(x,-9,z);
+ hill.scale.set(10+(i%5)*2,18+(i%7)*2,12+(i%3)*3);
+ world.add(hill);horizonHills.push(hill);
+}
+// Segunda linha de silhuetas atrás do personagem: a câmera frontal olha no sentido oposto
+// ao deslocamento, então também precisa de horizonte e relevo no lado positivo do eixo Z.
+for(let i=0;i<38;i++){
+ const hill=new THREE.Mesh(new THREE.SphereGeometry(1,10,8),horizonMaterial);
+ const x=-245+i*13.2,z=188+(i%4)*8;
  hill.userData.pathBaseX=x;hill.userData.pathZ=z;
  hill.position.set(x,-9,z);
  hill.scale.set(10+(i%5)*2,18+(i%7)*2,12+(i%3)*3);

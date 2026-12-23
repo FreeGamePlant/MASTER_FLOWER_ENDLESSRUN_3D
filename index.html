@@ -959,6 +959,7 @@ function update(dt){
  if(state==='destroying'){updateDestruction(dt);return}
  updateTrainDebris(dt);
  if(state==='trainImpact'){
+  runClock+=dt;
   trainImpactDelay=Math.max(0,trainImpactDelay-dt);
   impactShake=Math.max(0,impactShake-dt*2.1);
   setCamera(dt);
@@ -1056,7 +1057,7 @@ function update(dt){
  }
  for(let i=obstacles.length-1;i>=0;i--){
   const o=obstacles[i];
-  if(o.thrown?(o.throwAge>2.8||o.mesh.position.y< -3||Math.abs(o.mesh.position.x)>28):o.z>15){
+  if(o.destroyed||(o.thrown?(o.throwAge>2.8||o.mesh.position.y< -3||Math.abs(o.mesh.position.x)>28):o.z>15)){
    world.remove(o.mesh);obstacles.splice(i,1);
   }
  }

@@ -1042,7 +1042,7 @@ function startAutoRecording(){
    else ui.recordingStatus.textContent=autoRecordingError||'O navegador não conseguiu finalizar o vídeo. A corrida foi concluída normalmente.';
   };
   autoRecorder.start(1000);
- }catch(error){autoRecordingError='Não foi possível iniciar a gravação: '+(error?.message||'recurso indisponível')+'. A partida continuará normalmente.';console.warn(autoRecordingError,error);if(autoRecordingStream)autoRecordingStream.getTracks().forEach(track=>track.stop());autoRecorder=null;autoRecordingStream=null;recordingCanvas=null;recordingContext=null}
+ }catch(error){autoRecordingError='Não foi possível iniciar a gravação: '+(error?.message||'recurso indisponível')+'. A partida continuará normalmente.';console.warn(autoRecordingError,error);if(autoRecordingStream)autoRecordingStream.getTracks().forEach(track=>track.stop());if(recordingAudioDestination&&impactMaster){try{impactMaster.disconnect(recordingAudioDestination)}catch(cleanupError){console.warn(cleanupError)}}recordingAudioDestination=null;autoRecorder=null;autoRecordingStream=null;recordingCanvas=null;recordingContext=null}
 }
 function drawRecordingRoundRect(ctx,x,y,width,height,radius){
  const r=Math.min(radius,width/2,height/2);ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+width,y,x+width,y+height,r);ctx.arcTo(x+width,y+height,x,y+height,r);ctx.arcTo(x,y+height,x,y,r);ctx.arcTo(x,y,x+width,y,r);ctx.closePath();
@@ -1094,7 +1094,7 @@ async function convertAutoRecordingToMp4(){
  let ffmpeg=null,workerUrl=null,coreUrl=null,wasmUrl=null;
  try{
   const packageBase='https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.15/dist/esm';const {FFmpeg}=await import(packageBase+'/index.js');
-  workerUrl=URL.createObjectURL(new Blob(['import "'+packageBase+'/worker.js";'],{type:'text/javascript'}));
+  workerUrl=new URL('./ffmpeg-worker-loader.js',location.href).href;
   const coreBase='https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/umd';ui.conversionStatus.textContent='Baixando o mecanismo de conversão...';
   coreUrl=await createRecordingBlobUrl(coreBase+'/ffmpeg-core.js','text/javascript');wasmUrl=await createRecordingBlobUrl(coreBase+'/ffmpeg-core.wasm','application/wasm');
   ffmpeg=new FFmpeg();ffmpeg.on('progress',event=>{const progress=Number(event.progress);if(Number.isFinite(progress)&&progress>=0)ui.conversionStatus.textContent='Convertendo para MP4: '+Math.min(100,Math.round(progress*100))+'%'});
@@ -1104,7 +1104,7 @@ async function convertAutoRecordingToMp4(){
   const output=await ffmpeg.readFile('animacao-fgp.mp4'),bytes=output instanceof Uint8Array?output:new Uint8Array(output),mp4Blob=new Blob([bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength)],{type:'video/mp4'});
   downloadRecordingBlob(mp4Blob,'MASTER-FLOWER-ENDLESS-RUN-FGP.mp4');ui.conversionStatus.textContent='MP4 convertido e baixado com sucesso! 🎬';ui.convertMp4.textContent='MP4 CONCLUÍDO ✓';
  }catch(error){console.error('Falha ao converter a gravação para MP4.',error);ui.conversionStatus.textContent='A conversão não funcionou neste navegador ou dispositivo. O WebM original continua disponível para baixar. ('+(error?.message||'erro desconhecido')+')'}
- finally{if(ffmpeg){try{ffmpeg.terminate()}catch(error){console.warn(error)}}for(const url of [workerUrl,coreUrl,wasmUrl])if(url)URL.revokeObjectURL(url);autoRecordingBusy=false;ui.downloadWebm.disabled=!autoRecordingBlob;if(ui.convertMp4.textContent!=='MP4 CONCLUÍDO ✓')ui.convertMp4.disabled=!autoRecordingBlob}
+ finally{if(ffmpeg){try{ffmpeg.terminate()}catch(error){console.warn(error)}}for(const url of [coreUrl,wasmUrl])if(url)URL.revokeObjectURL(url);autoRecordingBusy=false;ui.downloadWebm.disabled=!autoRecordingBlob;if(ui.convertMp4.textContent!=='MP4 CONCLUÍDO ✓')ui.convertMp4.disabled=!autoRecordingBlob}
 }
 
 const speedMilestones=[

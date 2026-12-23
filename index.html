@@ -799,18 +799,18 @@ function obstacleDensity(){
  const ratio=Math.max(1,speed/START_SPEED_MS);
  return THREE.MathUtils.clamp(Math.log(ratio)/Math.log(LIGHT_SPEED_MS/START_SPEED_MS),0,1);
 }
-function obstacleTargetCount(){return Math.round(4+obstacleDensity()*11)}
+function obstacleTargetCount(){return Math.round((4+obstacleDensity()*11)*10)}
 function spawnWave(){
  const density=obstacleDensity();
  const theme=themeFor(distance-spawnZ).id;
  if(theme==='city'&&Math.random()<(.012+.043*density)){
   makeObstacle('tower',0,spawnZ);
-  spawnZ-=Math.max(72,worldSpeed*1.55);
+  spawnZ-=Math.max(7.2,worldSpeed*.155);
   return;
  }
  if(Math.random()<(.012+.033*density)){
   makeObstacle('train',0,spawnZ);
-  spawnZ-=Math.max(90,worldSpeed*1.8);
+  spawnZ-=Math.max(9,worldSpeed*.18);
   return;
  }
  const typeSets={
@@ -830,8 +830,8 @@ function spawnWave(){
   const type=types[Math.floor(Math.random()*types.length)];
   makeObstacle(type,lane,spawnZ-stagger);
  }
- const gap=Math.max(38,worldSpeed*(2.65-density*1.55));
- spawnZ-=gap+Math.random()*Math.max(7,gap*(.08+density*.08));
+ const gap=Math.max(3.8,worldSpeed*(.265-density*.155));
+ spawnZ-=gap+Math.random()*Math.max(.7,gap*(.08+density*.08));
 }
 function refreshPathObjects(){
  refreshRibbon(roadRibbon);refreshRibbon(sidewalkLeft);refreshRibbon(sidewalkRight);refreshRibbon(terrainRibbon);refreshRibbon(roadEdgeLeft);refreshRibbon(roadEdgeRight);
@@ -1111,11 +1111,16 @@ function update(dt){
  ui.theme.textContent=themeFor(distance).name;
  applyBiomePresentation(themeFor(distance));
  ui.speedProgress.textContent=(progress*100).toFixed(1)+'% da luz';
- updateFlames(progress,runClock);updateSpeedStreaks(worldSpeed,runClock);updateSpeedStreaks(worldSpeed,runClock);
+ updateFlames(progress,runClock);updateSpeedStreaks(worldSpeed,runClock);
 
  frameClock+=dt;
- if(frameClock>.105){
-  frame=(frame+1)%textures.length;frameClock=0;
+ // A cadência dos três frames acompanha a velocidade visual da corrida.
+ // Em velocidade inicial: ~9,5 FPS; em alta velocidade: até ~55 FPS.
+ const runAnimationIntensity=visualSpeedIntensity(worldSpeed);
+ const frameInterval=THREE.MathUtils.lerp(.105,.018,runAnimationIntensity);
+ while(frameClock>=frameInterval){
+  frameClock-=frameInterval;
+  frame=(frame+1)%textures.length;
   const texture=textures[frame];
   if(texture){flowerMat.map=texture;flowerMat.needsUpdate=true;fitSprite(texture)}
  }

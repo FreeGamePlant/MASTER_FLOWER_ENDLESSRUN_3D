@@ -917,7 +917,7 @@ function spawnWave(){
   spawnZ-=Math.max(7.2,worldSpeed*.155);
   return;
  }
- if(Math.random()<(.012+.033*density)){
+ if(theme!=='ocean'&&Math.random()<(.012+.033*density)){
   makeObstacle('train',0,spawnZ);
   spawnZ-=Math.max(9,worldSpeed*.18);
   return;

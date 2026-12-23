@@ -688,7 +688,7 @@ function makeObstacle(type,x,z){
    g.userData.breakables.push(part);return part;
   };
   const wallColor=[0xe2d0ad,0xd4d7cb,0xd9bd98,0xc7b4a0][Math.floor(Math.random()*4)];
-  addBox(8.1,.42,7.0,0x776348,0,.22,0);
+  makePart(0,.22,0,8.1,.42,7.0,0x776348);
   makePart(0,1.85,-3.25,7.7,3.45,.42,wallColor);
   makePart(-3.82,1.85,0,.42,3.45,6.5,wallColor);
   makePart(3.82,1.85,0,.42,3.45,6.5,wallColor);

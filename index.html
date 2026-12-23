@@ -257,13 +257,120 @@ function updateSpeedStreaks(metersPerSecond,now){
  speedStreaks.rotation.z=Math.sin(now*.22)*intensity*.018;
 }
 const obstacles=[];const scenery=[];
+const skyTraffic=new THREE.Group();scene.add(skyTraffic);
+const aircraft=[],birdFlocks=[];
+let aircraftTimer=7+Math.random()*6,birdTimer=3+Math.random()*5;
+function buildAirplane(){
+ const group=new THREE.Group();
+ const shell=new THREE.MeshStandardMaterial({color:0xe5e8e9,roughness:.68,metalness:.12});
+ const trim=new THREE.MeshStandardMaterial({color:0x5b6f80,roughness:.62,metalness:.08});
+ const glass=new THREE.MeshStandardMaterial({color:0x24485e,roughness:.28,metalness:.2});
+ const lightRed=new THREE.MeshBasicMaterial({color:0xff493c});
+ const lightGreen=new THREE.MeshBasicMaterial({color:0x65ff9b});
+ const fuselage=new THREE.Mesh(new THREE.CylinderGeometry(.34,.43,7.6,12),shell);
+ fuselage.rotation.z=-Math.PI/2;group.add(fuselage);
+ const nose=new THREE.Mesh(new THREE.ConeGeometry(.39,1.35,12),shell);
+ nose.rotation.z=-Math.PI/2;nose.position.x=4.25;group.add(nose);
+ const wing=new THREE.Mesh(new THREE.BoxGeometry(1.35,.12,8.8),shell);wing.position.set(.1,0,0);group.add(wing);
+ const tailWing=new THREE.Mesh(new THREE.BoxGeometry(.8,.09,3.1),trim);tailWing.position.set(-3.15,.05,0);group.add(tailWing);
+ const fin=new THREE.Mesh(new THREE.BoxGeometry(.85,1.05,.12),trim);fin.position.set(-3.25,.48,0);group.add(fin);
+ for(const side of [-1,1]){
+  const engine=new THREE.Mesh(new THREE.CylinderGeometry(.22,.22,1.25,10),trim);
+  engine.rotation.z=-Math.PI/2;engine.position.set(.15,-.22,side*1.55);group.add(engine);
+  const tip=new THREE.Mesh(new THREE.SphereGeometry(.13,8,6),side<0?lightRed:lightGreen);
+  tip.position.set(.12,-.03,side*4.42);group.add(tip);
+ }
+ const cockpit=new THREE.Mesh(new THREE.BoxGeometry(.75,.36,.62),glass);
+ cockpit.position.set(2.35,.28,0);group.add(cockpit);
+ for(let i=0;i<6;i++){
+  const window=new THREE.Mesh(new THREE.BoxGeometry(.07,.19,.3),glass);
+  window.position.set(1.25-i*.62,.2,.36);group.add(window);
+ }
+ group.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=false}});
+ return group;
+}
+function spawnAirplane(){
+ const direction=Math.random()<.5?1:-1;
+ const mesh=buildAirplane();
+ mesh.scale.setScalar(.9+Math.random()*.45);
+ mesh.position.set(direction>0?-105:105,27+Math.random()*10,-78-Math.random()*82);
+ mesh.rotation.y=direction>0?0:Math.PI;
+ skyTraffic.add(mesh);
+ aircraft.push({mesh,direction,speed:17+Math.random()*12,phase:Math.random()*Math.PI*2,age:0});
+}
+function buildBird(){
+ const bird=new THREE.Group();
+ const feathers=new THREE.MeshBasicMaterial({color:0x242936,side:THREE.DoubleSide});
+ const body=new THREE.Mesh(new THREE.SphereGeometry(.2,8,6),feathers);
+ body.scale.set(1.35,.55,.55);bird.add(body);
+ const wingShape=new THREE.Shape();
+ wingShape.moveTo(0,0);wingShape.quadraticCurveTo(.32,.32,.92,.16);
+ wingShape.quadraticCurveTo(.55,.06,.12,-.07);wingShape.closePath();
+ const wingGeometry=new THREE.ShapeGeometry(wingShape);
+ const left=new THREE.Group();left.position.x=-.12;
+ const leftMesh=new THREE.Mesh(wingGeometry,feathers);leftMesh.scale.x=-1;left.add(leftMesh);bird.add(left);
+ const right=new THREE.Group();right.position.x=.12;
+ right.add(new THREE.Mesh(wingGeometry,feathers));bird.add(right);
+ const tail=new THREE.Mesh(new THREE.ConeGeometry(.12,.38,5),feathers);
+ tail.rotation.z=-Math.PI/2;tail.position.x=-.28;bird.add(tail);
+ return {mesh:bird,left,right,phase:Math.random()*Math.PI*2};
+}
+function spawnBirdFlock(){
+ const direction=Math.random()<.5?1:-1,root=new THREE.Group(),birds=[];
+ const count=5+Math.floor(Math.random()*4);
+ for(let i=0;i<count;i++){
+  const bird=buildBird(),rank=Math.ceil(i/2),side=i===0?0:(i%2?1:-1);
+  bird.mesh.position.set(side*rank*1.25,-rank*.18,(i%2)*.5);
+  root.add(bird.mesh);birds.push(bird);
+ }
+ root.position.set(direction>0?-100:100,26+Math.random()*9,-62-Math.random()*66);
+ root.rotation.y=direction>0?0:Math.PI;root.scale.setScalar(.8+Math.random()*.45);
+ skyTraffic.add(root);
+ birdFlocks.push({mesh:root,birds,direction,speed:11+Math.random()*7,phase:Math.random()*Math.PI*2,age:0});
+}
+function updateSkyTraffic(dt){
+ aircraftTimer-=dt;
+ if(aircraftTimer<=0&&aircraft.length<2){spawnAirplane();aircraftTimer=16+Math.random()*18}
+ birdTimer-=dt;
+ if(birdTimer<=0&&birdFlocks.length<2){spawnBirdFlock();birdTimer=9+Math.random()*12}
+ for(let i=aircraft.length-1;i>=0;i--){
+  const plane=aircraft[i];plane.age+=dt;
+  plane.mesh.position.x+=plane.direction*plane.speed*dt;
+  plane.mesh.position.y+=Math.sin(plane.age*1.15+plane.phase)*.16;
+  plane.mesh.position.z+=Math.min(worldSpeed*.018,4)*dt;
+  plane.mesh.rotation.z=Math.sin(plane.age*.8+plane.phase)*.025;
+  if(Math.abs(plane.mesh.position.x)>120){
+   skyTraffic.remove(plane.mesh);plane.mesh.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)o.material.dispose()});aircraft.splice(i,1);
+  }
+ }
+ for(let i=birdFlocks.length-1;i>=0;i--){
+  const flock=birdFlocks[i];flock.age+=dt;
+  flock.mesh.position.x+=flock.direction*flock.speed*dt;
+  flock.mesh.position.y+=Math.sin(flock.age*1.8+flock.phase)*.24*dt;
+  for(const bird of flock.birds){
+   const flap=Math.sin(flock.age*10+bird.phase)*.58;
+   bird.left.rotation.z=flap;bird.right.rotation.z=-flap;
+  }
+  if(Math.abs(flock.mesh.position.x)>115){
+   skyTraffic.remove(flock.mesh);flock.mesh.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)o.material.dispose()});birdFlocks.splice(i,1);
+  }
+ }
+}
+function clearSkyTraffic(){
+ for(const child of [...skyTraffic.children]){
+  skyTraffic.remove(child);
+  child.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material.dispose()}});
+ }
+ aircraft.length=0;birdFlocks.length=0;
+ aircraftTimer=6+Math.random()*6;birdTimer=3+Math.random()*5;
+}
 const LANES=[-4,0,4];
 function obstacleHalfWidth(type){
- const widths={truck:1.4,bus:1.5,car:1.05,motorcycle:.62,tractor:1.15,cow:1.12,hay:1.0,log:1.9,barrel:.58,cone:.45,roadwork:1.6,rock:1.15,crate:.85,barrier:1.55};
+ const widths{truck:1.5,bus:1.5,combi:1.18,pickup:1.18,car:1.05,motorcycle:.72,tractor:1.15,cow:1.12,hay:1.0,log:1.9,barrel:.58,cone:.45,roadwork:1.6,rock:1.15,crate:.85,barrier:1.55};
  return widths[type]??.8;
 }
 function obstacleClearance(type){
- const heights={truck:1.55,bus:2.0,car:1.05,motorcycle:.8,tractor:1.35,cow:1.38,hay:1.25,log:.78,barrel:.86,cone:.5,roadwork:1.0,rock:1.1,crate:1.4,barrier:1.0};
+ const heights={truck:1.7,bus:2.0,combi:1.55,pickup:1.35,car:1.05,motorcycle:.8,tractor:1.35,cow:1.38,hay:1.25,log:.78,barrel:.86,cone:.5,roadwork:1.0,rock:1.1,crate:1.4,barrier:1.0};
  return heights[type]??1.05;
 }
 const THEMES=[
@@ -338,10 +445,12 @@ function makeObstacle(type,x,z){
  const g=new THREE.Group();g.userData.wheels=[];
  const addBox=(w,h,d,color,x0,y,z0)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(color));m.position.set(x0,y,z0);g.add(m);return m};
  const addWheel=(x0,y,z0,r=.38)=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,.22,16),mat(0x20242a));m.rotation.z=Math.PI/2;m.position.set(x0,y,z0);g.add(m);const hub=new THREE.Mesh(new THREE.CylinderGeometry(r*.36,r*.36,.235,12),mat(0x9da4a8));hub.rotation.z=Math.PI/2;hub.position.copy(m.position);g.add(hub);g.userData.wheels.push(m,hub);return m};
- if(type==='car'||type==='truck'||type==='bus'){
-  const bus=type==='bus',truck=type==='truck';
-  const width=bus?2.85:truck?2.8:2.1,height=bus?2.65:truck?1.5:1.05,length=bus?6.8:truck?4.5:3.1;
-  const color=bus?0x287b85:truck?0xe6a83d:[0xd84e4e,0x477fc2,0xe4e6e8,0x4d9b76][Math.floor(Math.random()*4)];
+ if(['car','truck','bus','combi','pickup'].includes(type)){
+  const bus=type==='bus',truck=type==='truck',combi=type==='combi',pickup=type==='pickup';
+  const width=bus?2.85:truck?2.8:combi?2.35:pickup?2.25:2.1;
+  const height=bus?2.65:truck?1.5:combi?1.85:pickup?1.35:1.05;
+  const length=bus?6.8:truck?5.2:combi?4.25:pickup?4.1:3.1;
+  const color=bus?0x287b85:truck?0xe6a83d:combi?[0xf0eee5,0x3b8b9b,0xd85b49,0x477fc2][Math.floor(Math.random()*4)]:pickup?0x4d7957:[0xd84e4e,0x477fc2,0xe4e6e8,0x4d9b76][Math.floor(Math.random()*4)];
   const body=addBox(width,height,length,color,0,height/2+.18,0);
   if(bus){
    addBox(width*.82,.72,.08,0x9ac9dc,0,1.95,-length/2-.045);
@@ -350,13 +459,23 @@ function makeObstacle(type,x,z){
   }else if(truck){
    addBox(2.65,1.25,1.5,0xe8c46b,0,1.2,1.25);
    addBox(1.75,.5,.08,0x9ac9dc,0,1.55,2.02);
+  }else if(combi){
+   addBox(width*.72,.55,.08,0x244b60,0,1.62,-length*.24);
+   addBox(width*.72,.48,.08,0x244b60,0,1.55,length*.24);
+   for(const side of [-1,1])for(const z0 of [-1.15,0,1.15])addBox(.07,.46,.78,0x244b60,side*(width/2+.015),1.55,z0);
+   addBox(width*.7,.1,.1,0xf4e8ce,0,.3,-length/2-.05);
+   addBox(.1,.32,.12,0x262d34,-width/2-.08,1.35,.2);addBox(.1,.32,.12,0x262d34,width/2+.08,1.35,.2);
+  }else if(pickup){
+   addBox(1.58,.55,1.2,0x8ca9b5,0,1.35,-.12);
+   for(const side of [-1,1])addBox(.09,.5,1.55,0x343d42,side*.94,.95,1.12);
+   addBox(1.85,.1,1.55,0x343d42,0,.72,1.12);
   }else{
    addBox(1.55,.55,1.25,0x9ac9dc,0,1.48,-.05);
    addBox(1.55,.1,.08,0xf7dcb0,0,.28,-1.58);
    addBox(1.72,.12,.12,0x343b43,0,.38,length/2+.04);
    addBox(.1,.35,.12,0x252b31,-width/2-.08,1.45,.25);addBox(.1,.35,.12,0x252b31,width/2+.08,1.45,.25);
   }
-  const wheelsZ=bus?[-2.35,-.7,2.2]:truck?[-1.5,1.5]:[-1,1];
+  const wheelsZ=bus?[-2.35,-.7,2.2]:truck?[-1.7,1.7]:combi?[-1.35,1.35]:pickup?[-1.25,1.25]:[-1,1];
   for(const zz of wheelsZ)for(const xx of [-width/2-.03,width/2+.03])addWheel(xx,.43,zz,bus?.43:.34);
   for(const xx of [-width*.32,width*.32]){
    const headlamp=addBox(.34,.15,.08,0xffe9b7,xx,.72,-length/2-.06);
@@ -422,15 +541,23 @@ function spawnWave(){
  const lanes=[-4,0,4],lane=lanes[Math.floor(Math.random()*lanes.length)];
  const theme=themeFor(distance-spawnZ).id;
  const typeSets={
-  city:['car','car','bus','truck','motorcycle','roadwork','barrel','cone'],
-  farm:['tractor','cow','hay','barrel','truck','roadwork'],
-  rural:['car','cow','hay','log','crate','motorcycle','barrel'],
-  natural:['log','rock','cow','hay','cone','crate','barrier']
+  city:['car','car','car','combi','combi','bus','bus','truck','truck','motorcycle','motorcycle','pickup','pickup','roadwork','barrel','cone','barrier'],
+  farm:['tractor','tractor','cow','hay','barrel','truck','pickup','combi','bus','motorcycle','car','roadwork'],
+  rural:['car','combi','combi','motorcycle','bus','truck','pickup','cow','hay','log','barrel'],
+  natural:['log','rock','cow','hay','cone','crate','barrier','motorcycle','combi','car','pickup']
  };
  const types=typeSets[theme]||typeSets.city;
- makeObstacle(types[Math.floor(Math.random()*types.length)],lane,spawnZ);
- const gap=Math.max(58,worldSpeed*2.15);
- spawnZ-=gap+Math.random()*Math.max(8,gap*.14);
+ const shuffledSides=[-4,4].sort(()=>Math.random()-.5);
+ const laneOrder=Math.random()<.72?[0,...shuffledSides]:[...LANES].sort(()=>Math.random()-.5);
+ const amount=Math.random()<.78?3:2;
+ for(let i=0;i<amount;i++){
+  const lane=laneOrder[i];
+  const stagger=i===0?0:i===1?7+Math.random()*4:14+Math.random()*5;
+  const type=types[Math.floor(Math.random()*types.length)];
+  makeObstacle(type,lane,spawnZ-stagger);
+ }
+ const gap=Math.max(34,worldSpeed*1.05);
+ spawnZ-=gap+Math.random()*Math.max(5,gap*.13);
 }
 function refreshPathObjects(){
  refreshRibbon(roadRibbon);refreshRibbon(sidewalkLeft);refreshRibbon(sidewalkRight);refreshRibbon(terrainRibbon);refreshRibbon(roadEdgeLeft);refreshRibbon(roadEdgeRight);
@@ -628,7 +755,7 @@ function setCamera(dt){
  flower.rotation.z=-curveSlope(distance)*.11+Math.sin(runClock*3)*.012;
 }
 function resetRun(){
- clearCinematic();world.visible=true;sky.visible=true;sunsetSun.visible=true;sunGlow.visible=true;
+ clearCinematic();clearSkyTraffic();world.visible=true;sky.visible=true;sunsetSun.visible=true;sunGlow.visible=true;
  scene.background=new THREE.Color(0x5c456d);scene.fog=new THREE.Fog(0xc36f67,180,680);
  flower.visible=true;flower.scale.setScalar(1);flower.rotation.set(0,0,0);sprite.rotation.set(0,0,0);flameGroup.visible=false;speedStreaks.visible=false;
  for(const o of obstacles)world.remove(o.mesh);
@@ -682,6 +809,7 @@ function update(dt){
  if(state==='destroying'){updateDestruction(dt);return}
  if(state!=='running')return;
  runClock+=dt;
+ updateSkyTraffic(dt);
  speed=Math.min(LIGHT_SPEED_KMH,speed*Math.pow(SPEED_GROWTH_PER_SECOND,dt));
  const progress=speedProgress();
  if(speed>=LIGHT_SPEED_KMH*.99){startEarthCinematic();return}
@@ -766,12 +894,12 @@ function update(dt){
    world.remove(o.mesh);obstacles.splice(i,1);
   }
  }
- while(obstacles.length<6){spawnZ=Math.min(spawnZ,-Math.max(100,worldSpeed*2.3));spawnWave()}
+ while(obstacles.length<12){spawnZ=Math.min(spawnZ,-Math.max(100,worldSpeed*2.3));spawnWave()}
  refreshPathObjects();
  setCamera(dt);
 }
 function restoreMenu(){
- clearCinematic();world.visible=true;sky.visible=true;sunsetSun.visible=true;sunGlow.visible=true;speedStreaks.visible=false;
+ clearCinematic();clearSkyTraffic();world.visible=true;sky.visible=true;sunsetSun.visible=true;sunGlow.visible=true;speedStreaks.visible=false;
  scene.background=new THREE.Color(0x5c456d);scene.fog=new THREE.Fog(0xc36f67,180,680);
  flower.visible=true;flower.position.set(0,0,0);flower.scale.setScalar(1);flower.rotation.set(0,0,0);sprite.rotation.set(0,0,0);flameGroup.visible=false;
  speed=0;worldSpeed=10;distance=0;jumpY=0;jumpV=0;runClock=0;cameraYaw=0;

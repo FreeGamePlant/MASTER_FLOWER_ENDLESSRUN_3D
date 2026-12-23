@@ -289,14 +289,93 @@ function rebuildSceneryProp(g,theme){
  }
 }
 for(let z=-20;z>-620;z-=24){addSceneryProp(-14-Math.random()*6,z,0);addSceneryProp(14+Math.random()*6,z-10,1)}
-function makeObstacle(type,x,z){const g=new THREE.Group();let body;
- if(type==='car'||type==='truck'){const truck=type==='truck';body=new THREE.Mesh(new THREE.BoxGeometry(truck?2.8:2.1,truck?1.5:1.05,truck?4.5:3.1),mat(truck?0xe6a83d:[0xd84e4e,0x477fc2,0xe4e6e8,0x4d9b76][Math.floor(Math.random()*4)]));body.position.y=truck?1.0:.75;g.add(body);if(truck){const cab=new THREE.Mesh(new THREE.BoxGeometry(2.65,1.25,1.5),mat(0xe8c46b));cab.position.set(0,1.2,1.25);g.add(cab)}else{const glass=new THREE.Mesh(new THREE.BoxGeometry(1.55,.55,1.25),mat(0x9ac9dc));glass.position.set(0,1.48,-.05);g.add(glass)}for(const xx of [-.95,.95])for(const zz of [-1,1]){const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.34,.34,.18,12),mat(0x20242a));wheel.rotation.z=Math.PI/2;wheel.position.set(xx,.4,zz*(truck?1.5:1.05));g.add(wheel)}}
- else if(type==='crate'){body=new THREE.Mesh(new THREE.BoxGeometry(1.7,1.7,1.7),mat(0x9a653b));body.position.y=.85;g.add(body)}
- else if(type==='barrier'){body=new THREE.Mesh(new THREE.BoxGeometry(3.1,1.05,.45),mat(0xe5e5df));body.position.y=.55;g.add(body);for(let xx=-1.05;xx<=1.05;xx+=1.05){const stripe=new THREE.Mesh(new THREE.BoxGeometry(.45,1.1,.48),mat(0xe35b3f));stripe.position.set(xx,.55,0);g.add(stripe)}}
- else{body=new THREE.Mesh(new THREE.BoxGeometry(1.4,2.2,1.4),mat(0x8d8f96));body.position.y=1.1;g.add(body)}
- g.position.set(x,0,z);g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});world.add(g);obstacles.push({mesh:g,type,z,lane:x,hit:false});
+function makeObstacle(type,x,z){
+ const g=new THREE.Group();
+ const addBox=(w,h,d,color,x0,y,z0)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(color));m.position.set(x0,y,z0);g.add(m);return m};
+ const addWheel=(x0,y,z0,r=.38)=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,.22,12),mat(0x20242a));m.rotation.z=Math.PI/2;m.position.set(x0,y,z0);g.add(m);return m};
+ if(type==='car'||type==='truck'||type==='bus'){
+  const bus=type==='bus',truck=type==='truck';
+  const width=bus?2.85:truck?2.8:2.1,height=bus?2.65:truck?1.5:1.05,length=bus?6.8:truck?4.5:3.1;
+  const color=bus?0x287b85:truck?0xe6a83d:[0xd84e4e,0x477fc2,0xe4e6e8,0x4d9b76][Math.floor(Math.random()*4)];
+  const body=addBox(width,height,length,color,0,height/2+.18,0);
+  if(bus){
+   addBox(width*.82,.72,.08,0x9ac9dc,0,1.95,-length/2-.045);
+   for(let z0=-2.25;z0<=2.3;z0+=1.12)addBox(.06,.75,.08,0xd6e8e6,-width/2-.03,1.95,z0);
+   addBox(width*.68,.18,.1,0xffd88d,0,.52,-length/2-.08);
+  }else if(truck){
+   addBox(2.65,1.25,1.5,0xe8c46b,0,1.2,1.25);
+   addBox(1.75,.5,.08,0x9ac9dc,0,1.55,2.02);
+  }else{
+   addBox(1.55,.55,1.25,0x9ac9dc,0,1.48,-.05);
+   addBox(1.55,.1,.08,0xf7dcb0,0,.28,-1.58);
+  }
+  const wheelsZ=bus?[-2.35,-.7,2.2]:truck?[-1.5,1.5]:[-1,1];
+  for(const zz of wheelsZ)for(const xx of [-width/2-.03,width/2+.03])addWheel(xx,.43,zz,bus?.43:.34);
+ }else if(type==='motorcycle'){
+  const wheel1=new THREE.Mesh(new THREE.TorusGeometry(.43,.12,8,16),mat(0x20242a));wheel1.rotation.y=Math.PI/2;wheel1.position.set(0,.45,-.9);g.add(wheel1);
+  const wheel2=wheel1.clone();wheel2.position.z=.95;g.add(wheel2);
+  addBox(.42,.5,1.3,0xc83e34,0,.95,0);
+  addBox(.5,.16,.65,0x343840,0,1.25,-.2);
+  addBox(.12,.75,.12,0xb9c0c5,0,1.45,.55);
+ }else if(type==='tractor'){
+  addBox(1.65,1.05,2.15,0x3c8c46,0,.95,-.05);
+  addBox(1.35,1.2,1.05,0x72a7b1,0,1.85,-.4);
+  addBox(1.1,.18,.8,0x303c2c,0,1.1,-1.4);
+  for(const xx of [-1.0,1.0]){addWheel(xx,.58,.72,.65);addWheel(xx,.48,-.95,.4)}
+  addBox(.13,1.25,.13,0x353c34,.55,2.15,-.35);
+ }else if(type==='cow'){
+  addBox(1.95,1.2,2.35,0xe6e1d3,0,1.12,0);
+  addBox(.82,.85,.8,0xe9e2d4,0,1.55,-1.35);
+  addBox(.42,.16,.4,0x3a3532,0,1.25,-1.83);
+  for(const xx of [-.68,.68])for(const zz of [-.76,.76])addBox(.18,.88,.2,0x4a3b35,xx,.46,zz);
+  addBox(.5,.48,.08,0x272b2b,-.48,1.35,.45);
+  addBox(.42,.42,.08,0x292c2c,.48,1.0,-.1);
+  const horn1=new THREE.Mesh(new THREE.ConeGeometry(.1,.38,6),mat(0xd8c89f));horn1.position.set(-.27,2.08,-1.45);g.add(horn1);
+  const horn2=horn1.clone();horn2.position.x=.27;g.add(horn2);
+ }else if(type==='hay'){
+  const bale=new THREE.Mesh(new THREE.CylinderGeometry(.95,.95,1.9,12),mat(0xc8a455));bale.rotation.z=Math.PI/2;bale.position.y=.95;g.add(bale);
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(.72,.04,6,16),mat(0x8d713a));ring.rotation.y=Math.PI/2;ring.position.set(.75,.95,0);g.add(ring);
+ }else if(type==='log'){
+  const log=new THREE.Mesh(new THREE.CylinderGeometry(.56,.62,3.8,10),mat(0x755039));log.rotation.z=Math.PI/2;log.position.y=.56;g.add(log);
+  const end=new THREE.Mesh(new THREE.CircleGeometry(.52,10),mat(0xc39a6b));end.rotation.y=Math.PI/2;end.position.set(1.91,.56,0);g.add(end);
+ }else if(type==='barrel'){
+  const drum=new THREE.Mesh(new THREE.CylinderGeometry(.56,.56,1.3,12),mat(0xa94736));drum.position.y=.65;g.add(drum);
+  addBox(1.12,.08,.08,0xd6b28b,0,1.05,0);
+ }else if(type==='cone'){
+  const base=addBox(.85,.12,.85,0x33373c,0,.06,0);
+  const cone=new THREE.Mesh(new THREE.ConeGeometry(.4,1.15,8),mat(0xf07834));cone.position.y=.68;g.add(cone);
+  addBox(.46,.13,.46,0xf4e9d7,0,.64,0);
+ }else if(type==='roadwork'){
+  addBox(3.15,.85,.42,0xe5e5df,0,.65,0);
+  for(let x=-1.05;x<=1.05;x+=1.05)addBox(.42,.92,.46,0xe35b3f,x,.65,0);
+  for(const x of [-1.25,0,1.25]){
+   const cone=new THREE.Mesh(new THREE.ConeGeometry(.32,.8,7),mat(0xf07834));cone.position.set(x,.4,1.05);g.add(cone);
+  }
+ }else if(type==='rock'){
+  const rock=new THREE.Mesh(new THREE.DodecahedronGeometry(1.05,1),mat(0x77796f));rock.position.set(0,.72,0);rock.scale.set(1.35,.82,1.15);g.add(rock);
+ }else{
+  addBox(1.7,1.7,1.7,0x9a653b,0,.85,0);
+  addBox(.12,1.75,1.75,0x5f3c25,0,.85,0);
+ }
+ g.position.set(x,0,z);
+ g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});
+ world.add(g);obstacles.push({mesh:g,type,z,lane:x,hit:false});
 }
-let spawnZ=-75;function spawnWave(){const lanes=[-4,0,4];const lane=lanes[Math.floor(Math.random()*lanes.length)];const types=['car','car','truck','crate','barrier'];makeObstacle(types[Math.floor(Math.random()*types.length)],lane,spawnZ);spawnZ-=34+speedProgress()*22+Math.random()*10}
+let spawnZ=-75;
+function spawnWave(){
+ const lanes=[-4,0,4],lane=lanes[Math.floor(Math.random()*lanes.length)];
+ const theme=themeFor(Math.max(0,-spawnZ)).id;
+ const typeSets={
+  city:['car','car','bus','truck','motorcycle','roadwork','barrel','cone'],
+  farm:['tractor','cow','hay','barrel','truck','roadwork'],
+  rural:['car','cow','hay','log','crate','motorcycle','barrel'],
+  natural:['log','rock','cow','hay','cone','crate','barrier']
+ };
+ const types=typeSets[theme]||typeSets.city;
+ makeObstacle(types[Math.floor(Math.random()*types.length)],lane,spawnZ);
+ const gap=Math.max(58,worldSpeed*2.15);
+ spawnZ-=gap+Math.random()*Math.max(8,gap*.14);
+}
 function refreshPathObjects(){
  refreshRibbon(roadRibbon);refreshRibbon(sidewalkLeft);refreshRibbon(sidewalkRight);refreshRibbon(terrainRibbon);refreshRibbon(roadEdgeLeft);refreshRibbon(roadEdgeRight);
  for(const dash of roadDashes){

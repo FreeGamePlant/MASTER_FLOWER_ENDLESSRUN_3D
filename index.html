@@ -1153,28 +1153,35 @@ function withConversionTimeout(promise,milliseconds,label){
  const timeout=new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error(label)),milliseconds)});
  return Promise.race([promise,timeout]).finally(()=>clearTimeout(timer));
 }
-async function createRecordingBlobUrl(url,mimeType,startPercent,endPercent,description){
- const response=await fetch(url,{cache:'force-cache'});
- if(!response.ok)throw new Error('Falha ao baixar '+description+' ('+response.status+').');
- const total=Number(response.headers.get('content-length'))||0;
- if(response.body&&response.body.getReader){
-  const reader=response.body.getReader(),chunks=[];let loaded=0;
-  while(true){
-   const part=await reader.read();if(part.done)break;
-   chunks.push(part.value);loaded+=part.value.byteLength;
-   const ratio=total>0?Math.min(1,loaded/total):0;
-   const percent=startPercent+(endPercent-startPercent)*ratio;
-   setConversionProgress(percent,description+': '+(loaded/1048576).toFixed(1)+' MB'+(total>0?' / '+(total/1048576).toFixed(1)+' MB':''),total<=0);
+async function createRecordingBlobUrl(url,mimeType,startPercent,endPercent,description,timeoutMs=120000){
+ const controller=new AbortController();
+ const timer=setTimeout(()=>controller.abort(),timeoutMs);
+ try{
+  const response=await fetch(url,{cache:'force-cache',signal:controller.signal});
+  if(!response.ok)throw new Error('Falha ao baixar '+description+' ('+response.status+').');
+  const total=Number(response.headers.get('content-length'))||0;
+  if(response.body&&response.body.getReader){
+   const reader=response.body.getReader(),chunks=[];let loaded=0;
+   while(true){
+    const part=await reader.read();if(part.done)break;
+    chunks.push(part.value);loaded+=part.value.byteLength;
+    const ratio=total>0?Math.min(1,loaded/total):0;
+    const percent=startPercent+(endPercent-startPercent)*ratio;
+    setConversionProgress(percent,description+': '+(loaded/1048576).toFixed(1)+' MB'+(total>0?' / '+(total/1048576).toFixed(1)+' MB':''),total<=0);
+   }
+   const blob=new Blob(chunks,{type:mimeType});
+   if(!blob.size)throw new Error(description+' foi baixado vazio.');
+   setConversionProgress(endPercent,description+' carregado');
+   return URL.createObjectURL(blob);
   }
-  const blob=new Blob(chunks,{type:mimeType});
+  const blob=await response.blob();
   if(!blob.size)throw new Error(description+' foi baixado vazio.');
   setConversionProgress(endPercent,description+' carregado');
-  return URL.createObjectURL(blob);
- }
- const blob=await response.blob();
- if(!blob.size)throw new Error(description+' foi baixado vazio.');
- setConversionProgress(endPercent,description+' carregado');
- return URL.createObjectURL(new Blob([blob],{type:mimeType}));
+  return URL.createObjectURL(new Blob([blob],{type:mimeType}));
+ }catch(error){
+  if(controller.signal.aborted)throw new Error('Download de '+description+' excedeu '+Math.round(timeoutMs/1000)+' segundos. Verifique a conexão.');
+  throw error;
+ }finally{clearTimeout(timer)}
 }
 async function convertAutoRecordingToMp4(){
  if(!autoRecordingBlob||autoRecordingBusy)return;
@@ -1195,8 +1202,8 @@ async function convertAutoRecordingToMp4(){
   setConversionProgress(5,'Biblioteca carregada. Baixando o núcleo…');
   const workerUrl=new URL('./ffmpeg/worker.js',location.href).href;
   const coreBase='https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/esm';
-  coreUrl=await createRecordingBlobUrl(coreBase+'/ffmpeg-core.js','text/javascript',5,9,'Núcleo FFmpeg');
-  wasmUrl=await createRecordingBlobUrl(coreBase+'/ffmpeg-core.wasm','application/wasm',9,42,'Módulo WebAssembly');
+  coreUrl=await createRecordingBlobUrl(coreBase+'/ffmpeg-core.js','text/javascript',5,9,'Núcleo FFmpeg',60000);
+  wasmUrl=await createRecordingBlobUrl(coreBase+'/ffmpeg-core.wasm','application/wasm',9,42,'Módulo WebAssembly',180000);
   ffmpeg=new FFmpeg();
   let mediaDuration=0,lastPercent=42;
   ffmpeg.on('progress',event=>{

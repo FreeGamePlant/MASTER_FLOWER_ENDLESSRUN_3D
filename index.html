@@ -187,7 +187,7 @@ ASSETS.forEach((url,index)=>{
 const LIGHT_SPEED_KMH=299792.458*3600;
 const START_SPEED_KMH=36;
 const SPEED_GROWTH_PER_SECOND=1.1;
-let speed=0,worldSpeed=5;
+let speed=0,worldSpeed=10;
 const speedFormatter=new Intl.NumberFormat('pt-BR',{maximumFractionDigits:1,minimumFractionDigits:0});
 function speedProgress(value=speed){
  return THREE.MathUtils.clamp(Math.log(Math.max(START_SPEED_KMH,value)/START_SPEED_KMH)/Math.log(LIGHT_SPEED_KMH/START_SPEED_KMH),0,1);
@@ -209,17 +209,12 @@ function updateFlames(progress,now){
 const obstacles=[];const scenery=[];
 const LANES=[-4,0,4];
 function obstacleHalfWidth(type){
- if(type==='truck')return 1.4;
- if(type==='car')return 1.05;
- if(type==='barrier')return 1.55;
- if(type==='crate')return .85;
- return .7;
+ const widths={truck:1.4,bus:1.5,car:1.05,motorcycle:.62,tractor:1.15,cow:1.12,hay:1.0,log:1.9,barrel:.58,cone:.45,roadwork:1.6,rock:1.15,crate:.85,barrier:1.55};
+ return widths[type]??.8;
 }
 function obstacleClearance(type){
- if(type==='truck')return 1.55;
- if(type==='crate')return 1.4;
- if(type==='barrier')return 1.0;
- return 1.05;
+ const heights={truck:1.55,bus:2.0,car:1.05,motorcycle:.8,tractor:1.35,cow:1.38,hay:1.25,log:.78,barrel:.86,cone:.5,roadwork:1.0,rock:1.1,crate:1.4,barrier:1.0};
+ return heights[type]??1.05;
 }
 const THEMES=[
  {id:'rural',name:'Rural',colors:[0x8eae77,0xa6bb86,0x748e63]},
@@ -548,8 +543,9 @@ function resetRun(){
  scene.background=new THREE.Color(0x5c456d);scene.fog=new THREE.Fog(0xc36f67,180,680);
  flower.visible=true;flower.scale.setScalar(1);flower.rotation.set(0,0,0);sprite.rotation.set(0,0,0);flameGroup.visible=false;
  for(const o of obstacles)world.remove(o.mesh);
- obstacles.length=0;spawnZ=-70;for(let i=0;i<6;i++)spawnWave();
- speed=0;worldSpeed=5;distance=0;jumpY=0;jumpV=0;runClock=0;frameClock=0;autoCooldown=0;autoTargetX=0;cameraYaw=0;
+ obstacles.length=0;
+ speed=0;worldSpeed=10;distance=0;jumpY=0;jumpV=0;runClock=0;frameClock=0;autoCooldown=0;autoTargetX=0;cameraYaw=0;
+ spawnZ=-Math.max(120,worldSpeed*2.3);for(let i=0;i<6;i++)spawnWave();
  for(const dash of roadDashes)dash.userData.pathZ=dash.userData.initialPathZ;
  for(const prop of scenery){prop.userData.pathZ=prop.userData.initialPathZ;rebuildSceneryProp(prop,themeFor(distance-prop.userData.pathZ));}
  flower.position.set(0,0,0);world.rotation.y=0;
@@ -571,7 +567,8 @@ function endRun(){
 function jump(){if(state==='ready'){begin();return}if(state!=='running'||mode==='auto')return;if(jumpY<=.03){jumpV=9.2}}
 function autoThink(){
  if(mode!=='auto')return;
- const upcoming=obstacles.filter(o=>o.z>-55&&o.z<4);
+ const lookAhead=Math.max(55,worldSpeed*1.45);
+ const upcoming=obstacles.filter(o=>o.z>-lookAhead&&o.z<8);
  const nearestLane=LANES.reduce((best,lane)=>Math.abs(lane-flower.position.x)<Math.abs(best-flower.position.x)?lane:best,LANES[0]);
  const laneBlocked=lane=>upcoming.some(o=>Math.abs(lane-o.lane)<obstacleHalfWidth(o.type)+.72);
  if(laneBlocked(nearestLane)){
@@ -596,12 +593,14 @@ function update(dt){
  speed=Math.min(LIGHT_SPEED_KMH,speed*Math.pow(SPEED_GROWTH_PER_SECOND,dt));
  const progress=speedProgress();
  if(speed>=LIGHT_SPEED_KMH*.99){startEarthCinematic();return}
- worldSpeed=5+Math.pow(progress,2)*115;
+ // Até 1.080 km/h, o mundo acompanha a conversão física km/h → m/s.
+ // Depois, o movimento visual satura para manter a jogabilidade e o render estáveis.
+ worldSpeed=Math.min(speed/3.6,300);
  distance+=worldSpeed*dt;
  ui.speed.textContent=formatSpeed(speed);ui.distance.textContent=Math.floor(distance);
  ui.theme.textContent=themeFor(distance).name;
  ui.speedProgress.textContent=(progress*100).toFixed(1)+'% da luz';
- updateFlames(progress,runClock);
+ updateFlames(progress,runClock);updateSpeedStreaks(worldSpeed,runClock);
 
  frameClock+=dt;
  if(frameClock>.105){

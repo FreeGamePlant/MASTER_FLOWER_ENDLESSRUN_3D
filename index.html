@@ -219,7 +219,8 @@ ASSETS.forEach((url,index)=>{
 
 const LIGHT_SPEED_MS=299792458;
 const START_SPEED_MS=10;
-const SPEED_GROWTH_PER_SECOND=1.12;
+const LIGHT_SPEED_REACH_SECONDS=150;
+const SPEED_GROWTH_PER_SECOND=Math.pow(LIGHT_SPEED_MS/START_SPEED_MS,1/LIGHT_SPEED_REACH_SECONDS);
 let speed=0,worldSpeed=10;
 const speedFormatter=new Intl.NumberFormat('pt-BR',{maximumFractionDigits:1,minimumFractionDigits:0});
 function speedProgress(value=speed){

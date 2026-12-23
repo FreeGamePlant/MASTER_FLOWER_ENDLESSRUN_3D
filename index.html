@@ -103,7 +103,7 @@ function makeObstacle(type,x,z){const g=new THREE.Group();let body;
  else{body=new THREE.Mesh(new THREE.BoxGeometry(1.4,2.2,1.4),mat(0x8d8f96));body.position.y=1.1;g.add(body)}
  g.position.set(x,0,z);g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});world.add(g);obstacles.push({mesh:g,type,z,hit:false});
 }
-let spawnZ=-75;function spawnWave(){const lanes=[-4,0,4];const lane=lanes[Math.floor(Math.random()*lanes.length)];const types=['car','car','truck','crate','barrier'];makeObstacle(types[Math.floor(Math.random()*types.length)],lane,spawnZ);spawnZ-=24+Math.random()*13}
+let spawnZ=-75;function spawnWave(){const lanes=[-4,0,4];const lane=lanes[Math.floor(Math.random()*lanes.length)];const types=['car','car','truck','crate','barrier'];makeObstacle(types[Math.floor(Math.random()*types.length)],lane,spawnZ);spawnZ-=34+(speed/215)*18+Math.random()*10}
 for(let i=0;i<5;i++)spawnWave();
 
 const ui={menu:document.querySelector('#menu'),start:document.querySelector('#start'),over:document.querySelector('#gameover'),hud:document.querySelector('#hud'),speed:document.querySelector('#speed'),distance:document.querySelector('#distance'),mode:document.querySelector('#modeLabel'),result:document.querySelector('#result'),hint:document.querySelector('#mobileHint')};
@@ -133,7 +133,7 @@ function endRun(){
 function jump(){if(state==='ready'){begin();return}if(state!=='running'||mode==='auto')return;if(jumpY<=.03){jumpV=9.2}}
 function autoThink(){
  if(mode!=='auto')return;
- const upcoming=obstacles.filter(o=>o.z>-32&&o.z<4);
+ const upcoming=obstacles.filter(o=>o.z>-55&&o.z<4);
  const nearestLane=LANES.reduce((best,lane)=>Math.abs(lane-flower.position.x)<Math.abs(best-flower.position.x)?lane:best,LANES[0]);
  const laneBlocked=lane=>upcoming.some(o=>Math.abs(lane-o.mesh.position.x)<obstacleHalfWidth(o.type)+.72);
  if(laneBlocked(nearestLane)){
@@ -142,7 +142,7 @@ function autoThink(){
    autoTargetX=safeLanes.reduce((best,lane)=>Math.abs(lane-flower.position.x)<Math.abs(best-flower.position.x)?lane:best,safeLanes[0]);
   }else{
    autoTargetX=nearestLane;
-   const imminent=upcoming.some(o=>Math.abs(flower.position.x-o.mesh.position.x)<obstacleHalfWidth(o.type)+.72&&o.z>-10&&o.z<2);
+   const imminent=upcoming.some(o=>Math.abs(flower.position.x-o.mesh.position.x)<obstacleHalfWidth(o.type)+.72&&o.z>-32&&o.z<2);
    if(imminent&&jumpY<.05&&autoCooldown<=0){jumpV=9.2;autoCooldown=.82}
   }
  }else{
@@ -152,7 +152,7 @@ function autoThink(){
 function update(dt){
  if(state!=='running')return;
  speed=Math.min(215,speed+dt*3.7);
- const worldSpeed=7+speed*.115;
+ const worldSpeed=speed/3.6;
  distance+=worldSpeed*dt;
  ui.speed.textContent=Math.round(speed);ui.distance.textContent=Math.floor(distance);
 
@@ -174,9 +174,12 @@ function update(dt){
  for(const building of scenery){building.position.z+=worldSpeed*dt;if(building.position.z>25)building.position.z-=210}
 
  for(const o of obstacles){
+  const previousZ=o.z;
   o.z+=worldSpeed*dt;o.mesh.position.z=o.z;
+  const crossedPlayer=previousZ<=0&&o.z>=0;
+  const inCollisionZone=(o.z>-.95&&o.z<1.15)||crossedPlayer;
   const horizontalHit=Math.abs(flower.position.x-o.mesh.position.x)<obstacleHalfWidth(o.type)+.62;
-  if(!o.hit&&o.z>-.95&&o.z<1.15&&horizontalHit&&jumpY<obstacleClearance(o.type)){
+  if(!o.hit&&inCollisionZone&&horizontalHit&&jumpY<obstacleClearance(o.type)){
    o.hit=true;endRun();break;
   }
  }

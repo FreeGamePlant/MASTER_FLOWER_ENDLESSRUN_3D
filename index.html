@@ -907,7 +907,7 @@ function obstacleDensity(){
 }
 function obstacleTargetCount(){
  const ocean=themeFor(distance-spawnZ).id==='ocean';
- return ocean?Math.round((2.2+obstacleDensity()*2.8)*10):Math.round((4+obstacleDensity()*11)*10);
+ return ocean?Math.round((1.2+obstacleDensity()*1.6)*10):Math.round((4+obstacleDensity()*11)*10);
 }
 function spawnWave(){
  const density=obstacleDensity();

@@ -221,6 +221,7 @@ function addSceneryProp(x,z,sideIndex){
  g.position.set(x,0,z);world.add(g);scenery.push(g);
 }
 function rebuildSceneryProp(g,theme){
+ g.traverse(child=>{if(child.isMesh){if(child.geometry)child.geometry.dispose();if(child.material){if(Array.isArray(child.material))child.material.forEach(m=>m.dispose());else child.material.dispose()}}});
  g.clear();g.userData.theme=theme.id;
  const side=g.userData.pathBaseX,seed=Math.abs(Math.floor(g.userData.pathZ*13+side*7));
  const rand=n=>{const v=Math.sin(seed*12.9898+n*78.233)*43758.5453;return v-Math.floor(v)};
@@ -327,11 +328,13 @@ function addSpaceStars(){
 function startEarthCinematic(){
  if(state!=='running')return;
  state='earth';speed=LIGHT_SPEED_KMH*.99;cinematicClock=0;orbitAngle=0;orbitLaps=0;
+ world.visible=false;flower.visible=false;sky.visible=false;sunsetSun.visible=false;sunGlow.visible=false;
+ scene.background=new THREE.Color(0x050711);scene.fog=null;
  hide(ui.hud);ui.hint.style.display='none';ui.cinematicHud.style.display='block';
  ui.cinematicTitle.textContent='99% DA VELOCIDADE DA LUZ';
  ui.cinematicSubtitle.textContent='A TERRA ENTROU NO CAMINHO...';
  ui.cinematicProgress.style.width='99%';
- cinematicGroup=new THREE.Group();scene.add(cinematicGroup);
+ cinematicGroup=new THREE.Group();scene.add(cinematicGroup);addSpaceStars();
  const earthMaterial=new THREE.MeshStandardMaterial({map:createPixelEarthTexture(),roughness:1,metalness:0});
  earthObject=new THREE.Mesh(new THREE.SphereGeometry(4.35,48,32),earthMaterial);
  earthObject.rotation.z=.22;earthObject.castShadow=true;earthObject.receiveShadow=true;cinematicGroup.add(earthObject);
@@ -375,7 +378,6 @@ function beginEarthDestruction(){
  if(earthBall)earthBall.visible=false;
  if(orbitLine)orbitLine.visible=false;
  if(cinematicGroup){cinematicGroup.children.filter(o=>o.isMesh&&o.geometry?.type==='SphereGeometry').forEach(o=>{if(o!==earthObject)o.visible=false})}
- addSpaceStars();
  for(let i=0;i<64;i++){
   const direction=new THREE.Vector3(Math.random()-.5,Math.random()-.5,Math.random()-.5).normalize();
   const fragment=new THREE.Mesh(new THREE.BoxGeometry(.22+Math.random()*.25,.22+Math.random()*.25,.22+Math.random()*.25),new THREE.MeshBasicMaterial({color:[0x397eaa,0x518b52,0xb9c8cf,0x7c765f][i%4]}));
@@ -423,7 +425,9 @@ function setCamera(dt){
  sprite.rotation.y=-cameraYaw;
 }
 function resetRun(){
- clearCinematic();flower.visible=true;flower.scale.setScalar(1);flower.rotation.set(0,0,0);flameGroup.visible=false;
+ clearCinematic();world.visible=true;sky.visible=true;sunsetSun.visible=true;sunGlow.visible=true;
+ scene.background=new THREE.Color(0x5c456d);scene.fog=new THREE.Fog(0xc36f67,90,260);
+ flower.visible=true;flower.scale.setScalar(1);flower.rotation.set(0,0,0);sprite.rotation.set(0,0,0);flameGroup.visible=false;
  for(const o of obstacles)world.remove(o.mesh);
  obstacles.length=0;spawnZ=-70;for(let i=0;i<6;i++)spawnWave();
  speed=0;worldSpeed=5;distance=0;jumpY=0;jumpV=0;runClock=0;frameClock=0;autoCooldown=0;autoTargetX=0;cameraYaw=0;
@@ -523,7 +527,9 @@ document.querySelector('#manual').onclick=()=>{mode='manual';resetRun()};
 document.querySelector('#auto').onclick=()=>{mode='auto';resetRun()};
 document.querySelector('#startButton').onclick=begin;
 document.querySelector('#retry').onclick=resetRun;
-document.querySelector('#back').onclick=()=>{state='menu';hide(ui.over);hide(ui.start);hide(ui.hud);show(ui.menu);ui.hint.style.display='none'};
+document.querySelector('#back').onclick=()=>{clearCinematic();world.visible=true;sky.visible=true;sunsetSun.visible=true;sunGlow.visible=true;scene.background=new THREE.Color(0x5c456d);scene.fog=new THREE.Fog(0xc36f67,90,260);state='menu';hide(ui.over);hide(ui.start);hide(ui.hud);hide(ui.finish);show(ui.menu);ui.hint.style.display='none'};
+document.querySelector('#finishRetry').onclick=()=>{resetRun()};
+document.querySelector('#finishMenu').onclick=()=>{clearCinematic();world.visible=true;sky.visible=true;sunsetSun.visible=true;sunGlow.visible=true;scene.background=new THREE.Color(0x5c456d);scene.fog=new THREE.Fog(0xc36f67,90,260);state='menu';hide(ui.finish);hide(ui.hud);show(ui.menu)};
 renderer.domElement.addEventListener('pointerdown',()=>{if(state==='running')jump()});
 addEventListener('keydown',e=>{if(e.code==='Space'||e.code==='ArrowUp'){e.preventDefault();if(state==='ready')begin();else jump()}});
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});

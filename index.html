@@ -66,10 +66,10 @@ const ASSETS=[
 const mount=document.querySelector('#game');
 const scene=new THREE.Scene();
 scene.background=new THREE.Color(0x5c456d);
-scene.fog=new THREE.Fog(0xc36f67,90,260);
-const camera=new THREE.PerspectiveCamera(48,innerWidth/innerHeight,.1,260);
+scene.fog=new THREE.Fog(0xc36f67,180,680);
+const camera=new THREE.PerspectiveCamera(48,innerWidth/innerHeight,.1,1000);
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
-renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;mount.appendChild(renderer.domElement);
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.65));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=true;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;mount.appendChild(renderer.domElement);
 scene.add(new THREE.HemisphereLight(0xffd3b0,0x3a354d,1.65));
 const sun=new THREE.DirectionalLight(0xffa36c,2.4);sun.position.set(-38,12,-120);sun.castShadow=true;sun.shadow.mapSize.set(512,512);scene.add(sun);
 
@@ -88,8 +88,8 @@ const mat=(color,roughness=.85)=>new THREE.MeshStandardMaterial({color,roughness
 const roadMat=mat(0x343a43),sideMat=mat(0x9ba4a8),lineMat=mat(0xf4df9a),grassMat=mat(0x648b58),white=mat(0xe8e9e5);
 
 // Traçado contínuo: as posições são calculadas ao longo da distância percorrida.
-function curveCenter(s){return 15*Math.sin(s/190)+5*Math.sin(s/78)}
-function curveSlope(s){return (15/190)*Math.cos(s/190)+(5/78)*Math.cos(s/78)}
+function curveCenter(s){return 22*Math.sin(s/170)+8*Math.sin(s/55)+6*Math.sin(s/350)}
+function curveSlope(s){return (22/170)*Math.cos(s/170)+(8/55)*Math.cos(s/55)+(6/350)*Math.cos(s/350)}
 function curveHeading(s){return Math.atan(curveSlope(s))}
 function pathOffset(z){return curveCenter(distance-z)-curveCenter(distance)}
 function createRibbon(width,y,zNear,zFar,rows,material,lateralOffset=0){
@@ -105,10 +105,12 @@ function createRibbon(width,y,zNear,zFar,rows,material,lateralOffset=0){
  mesh.position.y=y;mesh.receiveShadow=true;world.add(mesh);
  return {geometry,positions,width,y,zNear,zFar,rows,lateralOffset};
 }
-const roadRibbon=createRibbon(13,-.06,25,-225,100,roadMat);
-const sidewalkLeft=createRibbon(2,.02,25,-225,100,sideMat,-7.5);
-const sidewalkRight=createRibbon(2,.02,25,-225,100,sideMat,7.5);
-const terrainRibbon=createRibbon(520,-.24,25,-225,100,grassMat);
+const roadRibbon=createRibbon(13,-.06,25,-620,240,roadMat);
+const sidewalkLeft=createRibbon(2,.02,25,-620,240,sideMat,-7.5);
+const sidewalkRight=createRibbon(2,.02,25,-620,240,sideMat,7.5);
+const terrainRibbon=createRibbon(900,-.24,25,-620,240,grassMat);
+const roadEdgeLeft=createRibbon(.12,.025,25,-620,240,lineMat,-6.35);
+const roadEdgeRight=createRibbon(.12,.025,25,-620,240,lineMat,6.35);
 function refreshRibbon(ribbon){
  for(let i=0;i<=ribbon.rows;i++){
   const t=i/ribbon.rows,z=ribbon.zNear+(ribbon.zFar-ribbon.zNear)*t;
@@ -118,19 +120,22 @@ function refreshRibbon(ribbon){
   const left=ribbon.lateralOffset-half,right=ribbon.lateralOffset+half;
   const p=i*6;
   ribbon.positions[p]=centerX+left*Math.cos(heading);
-  ribbon.positions[p+1]=0;
+  ribbon.positions[p+1]=ribbon.y;
   ribbon.positions[p+2]=z+left*Math.sin(heading);
   ribbon.positions[p+3]=centerX+right*Math.cos(heading);
-  ribbon.positions[p+4]=0;
+  ribbon.positions[p+4]=ribbon.y;
   ribbon.positions[p+5]=z+right*Math.sin(heading);
  }
  ribbon.geometry.attributes.position.needsUpdate=true;
  ribbon.geometry.computeVertexNormals();
 }
 const roadDashes=[];
-for(let z=20;z>-190;z-=9){
- const dash=new THREE.Mesh(new THREE.BoxGeometry(.13,.025,4),lineMat);
- dash.userData.pathZ=z;dash.userData.initialPathZ=z;world.add(dash);roadDashes.push(dash);
+for(let z=20;z>-610;z-=9){
+ for(const laneOffset of [-2,0,2]){
+  const dash=new THREE.Mesh(new THREE.BoxGeometry(.11,.025,4.2),lineMat);
+  dash.userData.pathZ=z;dash.userData.initialPathZ=z;dash.userData.laneOffset=laneOffset;
+  world.add(dash);roadDashes.push(dash);
+ }
 }
 // Silhuetas distantes mantêm o horizonte preenchido mesmo quando o percurso se estende.
 const horizonMaterial=mat(0x51475c);
@@ -146,7 +151,10 @@ const flower=new THREE.Group();scene.add(flower);
 const flowerMat=new THREE.MeshBasicMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide});
 const loader=new THREE.TextureLoader();
 const textures=new Array(ASSETS.length).fill(null);
-const sprite=new THREE.Mesh(new THREE.PlaneGeometry(2.7,3.0),flowerMat);sprite.position.set(0,1.55,0);flower.add(sprite);
+// Geometria unitária: a dimensão final é calculada uma única vez pelo tamanho real do PNG.
+const sprite=new THREE.Mesh(new THREE.PlaneGeometry(1,1),flowerMat);
+sprite.position.set(0,1.7,0);sprite.frustumCulled=false;sprite.renderOrder=4;flower.add(sprite);
+flowerMat.alphaTest=.015;flowerMat.depthTest=true;
 const flameGroup=new THREE.Group();flameGroup.position.set(0,.12,-.18);flower.add(flameGroup);
 const flameGlow=new THREE.PointLight(0xff672d,0,7);flameGlow.position.set(0,.4,-.3);flameGroup.add(flameGlow);
 const flameParticles=[];
@@ -160,7 +168,13 @@ for(let i=0;i<18;i++){
 let spriteReady=false,frame=0,frameClock=0,runClock=0;
 function fitSprite(texture){
  const image=texture?.image;
- if(image?.width&&image?.height){const ratio=image.width/image.height;sprite.scale.set(2.7,2.7/ratio,1)}
+ if(image?.width&&image?.height){
+  const ratio=image.width/image.height;
+  const height=3.4;
+  const width=THREE.MathUtils.clamp(height*ratio,1.7,4.8);
+  sprite.scale.set(width,height,1);
+  sprite.position.y=height*.5;
+ }
 }
 ASSETS.forEach((url,index)=>{
  loader.load(url,texture=>{
@@ -250,7 +264,7 @@ function rebuildSceneryProp(g,theme){
   else{const rock=new THREE.Mesh(new THREE.DodecahedronGeometry(1.35,0),mat(0x77796f));rock.position.set(0,.7,0);rock.scale.set(1.4,.7,1);g.add(rock);tree(2.1,-1,.95)}
  }
 }
-for(let z=-16;z>-245;z-=16){addSceneryProp(-14-Math.random()*5,z,0);addSceneryProp(14+Math.random()*5,z-7,1)}
+for(let z=-20;z>-620;z-=24){addSceneryProp(-14-Math.random()*6,z,0);addSceneryProp(14+Math.random()*6,z-10,1)}
 function makeObstacle(type,x,z){const g=new THREE.Group();let body;
  if(type==='car'||type==='truck'){const truck=type==='truck';body=new THREE.Mesh(new THREE.BoxGeometry(truck?2.8:2.1,truck?1.5:1.05,truck?4.5:3.1),mat(truck?0xe6a83d:[0xd84e4e,0x477fc2,0xe4e6e8,0x4d9b76][Math.floor(Math.random()*4)]));body.position.y=truck?1.0:.75;g.add(body);if(truck){const cab=new THREE.Mesh(new THREE.BoxGeometry(2.65,1.25,1.5),mat(0xe8c46b));cab.position.set(0,1.2,1.25);g.add(cab)}else{const glass=new THREE.Mesh(new THREE.BoxGeometry(1.55,.55,1.25),mat(0x9ac9dc));glass.position.set(0,1.48,-.05);g.add(glass)}for(const xx of [-.95,.95])for(const zz of [-1,1]){const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.34,.34,.18,12),mat(0x20242a));wheel.rotation.z=Math.PI/2;wheel.position.set(xx,.4,zz*(truck?1.5:1.05));g.add(wheel)}}
  else if(type==='crate'){body=new THREE.Mesh(new THREE.BoxGeometry(1.7,1.7,1.7),mat(0x9a653b));body.position.y=.85;g.add(body)}
@@ -260,10 +274,11 @@ function makeObstacle(type,x,z){const g=new THREE.Group();let body;
 }
 let spawnZ=-75;function spawnWave(){const lanes=[-4,0,4];const lane=lanes[Math.floor(Math.random()*lanes.length)];const types=['car','car','truck','crate','barrier'];makeObstacle(types[Math.floor(Math.random()*types.length)],lane,spawnZ);spawnZ-=34+speedProgress()*22+Math.random()*10}
 function refreshPathObjects(){
- refreshRibbon(roadRibbon);refreshRibbon(sidewalkLeft);refreshRibbon(sidewalkRight);refreshRibbon(terrainRibbon);
+ refreshRibbon(roadRibbon);refreshRibbon(sidewalkLeft);refreshRibbon(sidewalkRight);refreshRibbon(terrainRibbon);refreshRibbon(roadEdgeLeft);refreshRibbon(roadEdgeRight);
  for(const dash of roadDashes){
   const z=dash.userData.pathZ,routeS=distance-z,heading=curveHeading(routeS);
-  dash.position.set(pathOffset(z),.015,z);dash.rotation.y=-heading;
+  const lane=dash.userData.laneOffset||0;
+  dash.position.set(pathOffset(z)+lane*Math.cos(heading),.015,z+lane*Math.sin(heading));dash.rotation.y=-heading;
  }
  for(const building of scenery){
   const z=building.userData.pathZ,routeS=distance-z,heading=curveHeading(routeS),side=building.userData.pathBaseX;
@@ -427,7 +442,7 @@ function setCamera(dt){
 }
 function resetRun(){
  clearCinematic();world.visible=true;sky.visible=true;sunsetSun.visible=true;sunGlow.visible=true;
- scene.background=new THREE.Color(0x5c456d);scene.fog=new THREE.Fog(0xc36f67,90,260);
+ scene.background=new THREE.Color(0x5c456d);scene.fog=new THREE.Fog(0xc36f67,180,680);
  flower.visible=true;flower.scale.setScalar(1);flower.rotation.set(0,0,0);sprite.rotation.set(0,0,0);flameGroup.visible=false;
  for(const o of obstacles)world.remove(o.mesh);
  obstacles.length=0;spawnZ=-70;for(let i=0;i<6;i++)spawnWave();
@@ -499,8 +514,8 @@ function update(dt){
  const desiredX=mode==='auto'?autoTargetX:0;
  flower.position.x=THREE.MathUtils.damp(flower.position.x,desiredX,10,dt);
 
- for(const dash of roadDashes){dash.userData.pathZ+=worldSpeed*dt;if(dash.userData.pathZ>24)dash.userData.pathZ-=216}
- for(const prop of scenery){prop.userData.pathZ+=worldSpeed*dt;if(prop.userData.pathZ>25){prop.userData.pathZ-=270;rebuildSceneryProp(prop,themeFor(distance-prop.userData.pathZ))}}
+ for(const dash of roadDashes){dash.userData.pathZ+=worldSpeed*dt;if(dash.userData.pathZ>24)dash.userData.pathZ-=630}
+ for(const prop of scenery){prop.userData.pathZ+=worldSpeed*dt;if(prop.userData.pathZ>25){prop.userData.pathZ-=650;rebuildSceneryProp(prop,themeFor(distance-prop.userData.pathZ))}}
 
  for(const o of obstacles){
   const previousZ=o.z;
@@ -528,9 +543,9 @@ document.querySelector('#manual').onclick=()=>{mode='manual';resetRun()};
 document.querySelector('#auto').onclick=()=>{mode='auto';resetRun()};
 document.querySelector('#startButton').onclick=begin;
 document.querySelector('#retry').onclick=resetRun;
-document.querySelector('#back').onclick=()=>{clearCinematic();world.visible=true;sky.visible=true;sunsetSun.visible=true;sunGlow.visible=true;scene.background=new THREE.Color(0x5c456d);scene.fog=new THREE.Fog(0xc36f67,90,260);flower.position.set(0,0,0);flower.scale.setScalar(1);speed=0;distance=0;refreshPathObjects();setCamera(0);state='menu';hide(ui.over);hide(ui.start);hide(ui.hud);hide(ui.finish);show(ui.menu);ui.hint.style.display='none'};
+document.querySelector('#back').onclick=()=>{clearCinematic();world.visible=true;sky.visible=true;sunsetSun.visible=true;sunGlow.visible=true;scene.background=new THREE.Color(0x5c456d);scene.fog=new THREE.Fog(0xc36f67,180,680);flower.position.set(0,0,0);flower.scale.setScalar(1);speed=0;distance=0;refreshPathObjects();setCamera(0);state='menu';hide(ui.over);hide(ui.start);hide(ui.hud);hide(ui.finish);show(ui.menu);ui.hint.style.display='none'};
 document.querySelector('#finishRetry').onclick=()=>{resetRun()};
-document.querySelector('#finishMenu').onclick=()=>{clearCinematic();world.visible=true;sky.visible=true;sunsetSun.visible=true;sunGlow.visible=true;scene.background=new THREE.Color(0x5c456d);scene.fog=new THREE.Fog(0xc36f67,90,260);flower.position.set(0,0,0);flower.scale.setScalar(1);flower.rotation.set(0,0,0);speed=0;distance=0;refreshPathObjects();setCamera(0);state='menu';hide(ui.finish);hide(ui.hud);show(ui.menu)};
+document.querySelector('#finishMenu').onclick=()=>{clearCinematic();world.visible=true;sky.visible=true;sunsetSun.visible=true;sunGlow.visible=true;scene.background=new THREE.Color(0x5c456d);scene.fog=new THREE.Fog(0xc36f67,180,680);flower.position.set(0,0,0);flower.scale.setScalar(1);flower.rotation.set(0,0,0);speed=0;distance=0;refreshPathObjects();setCamera(0);state='menu';hide(ui.finish);hide(ui.hud);show(ui.menu)};
 renderer.domElement.addEventListener('pointerdown',()=>{if(state==='running')jump()});
 addEventListener('keydown',e=>{if(e.code==='Space'||e.code==='ArrowUp'){e.preventDefault();if(state==='ready')begin();else jump()}});
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});

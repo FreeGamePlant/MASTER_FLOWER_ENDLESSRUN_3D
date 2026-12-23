@@ -529,7 +529,7 @@ function beginEarthDestruction(){
   fragment.position.copy(direction).multiplyScalar(4.35);cinematicGroup.add(fragment);
   earthFragments.push({mesh:fragment,velocity:direction.multiplyScalar(4+Math.random()*13),spin:new THREE.Vector3(Math.random()*5,Math.random()*5,Math.random()*5)});
  }
- flower.visible=true;flower.position.set(0,-2.3,10);flower.scale.setScalar(1.5);
+ flower.visible=true;flower.position.set(0,-2.3,10);flower.scale.setScalar(1.5);sprite.rotation.y=0;
  flameGroup.visible=true;updateFlames(1,runClock);
  flowerFlightStart=flower.position.clone();flowerFlightEnd=new THREE.Vector3(18,15,-38);
  camera.position.set(0,5,26);camera.lookAt(0,0,0);
@@ -575,7 +575,8 @@ function setCamera(dt){
  camera.lookAt(flower.position.x+Math.sin(cameraYaw)*7+rightX*cameraRig.look,1.35,-Math.cos(cameraYaw)*7+rightZ*cameraRig.look);
  const targetFov=THREE.MathUtils.clamp(cameraRig.fov+speedFeel*15,46,78);
  if(Math.abs(camera.fov-targetFov)>.08){camera.fov=THREE.MathUtils.damp(camera.fov,targetFov,2.2,dt);camera.updateProjectionMatrix()}
- sprite.rotation.y=-cameraYaw;
+ // O plano é alinhado ao vetor real entre Master Flower e câmera, incluindo o deslocamento lateral.
+ sprite.rotation.y=Math.atan2(camera.position.x-flower.position.x,camera.position.z-flower.position.z);
  flower.rotation.z=-curveSlope(distance)*.11+Math.sin(runClock*3)*.012;
 }
 function resetRun(){

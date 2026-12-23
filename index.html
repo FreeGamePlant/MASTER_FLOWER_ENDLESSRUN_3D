@@ -1386,7 +1386,8 @@ function resetRun(){
  refreshPathObjects();
  ui.speed.textContent='0';ui.distance.textContent='0';ui.theme.textContent=themeFor(0).name;ui.speedProgress.textContent='0% da luz';
  state='ready';hide(ui.menu);hide(ui.over);hide(ui.finish);hide(ui.hud);
- ui.mode.textContent=mode==='auto'?'Modo automático · desvio inteligente':'Modo manual';
+ ui.mode.textContent=mode==='auto'?'Modo automático · gravação WebM ativada':'Modo manual';
+ document.querySelector('#start .hint').textContent=mode==='auto'?'Sua corrida será gravada em WebM automaticamente. Ao terminar, você poderá converter o vídeo para MP4.':'Também pode pressionar ESPAÇO. O mundo ficará parado até iniciar.';
  show(ui.start);ui.hint.style.display=mode==='auto'?'none':'block';
  setCamera(0)
 }

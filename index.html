@@ -1024,6 +1024,9 @@ function resetAutoRecording(){
  ui.recordingResult.classList.add('hidden');ui.recordingStatus.textContent='Finalizando a gravação...';ui.conversionStatus.textContent='A conversão será iniciada somente quando você clicar.';
  ui.convertMp4.disabled=true;ui.convertMp4.classList.remove('hidden');ui.downloadWebm.disabled=true;ui.downloadWebm.textContent='BAIXAR VÍDEO';setConversionProgress(0,'Aguardando a finalização da gravação',false);
 }
+function evenCaptureDimension(value){
+ return Math.max(2,Math.floor((Number(value)||2)/2)*2);
+}
 function getRecordingTypeCandidates(){
  // isTypeSupported() é apenas uma indicação. Alguns navegadores aceitam MP4 nessa consulta,
  // mas falham ao iniciar o codificador H.264/AAC. Use WebM para a captura confiável;
@@ -1038,7 +1041,7 @@ function startAutoRecording(){
  const candidates=getRecordingTypeCandidates();
  if(!candidates.length){autoRecordingError='Este navegador não oferece um formato WebM compatível para gravação.';return}
  try{
-  recordingCanvas=document.createElement('canvas');recordingCanvas.width=renderer.domElement.width;recordingCanvas.height=renderer.domElement.height;recordingContext=recordingCanvas.getContext('2d',{alpha:false});
+  recordingCanvas=document.createElement('canvas');recordingCanvas.width=evenCaptureDimension(renderer.domElement.width);recordingCanvas.height=evenCaptureDimension(renderer.domElement.height);recordingContext=recordingCanvas.getContext('2d',{alpha:false});
   if(!recordingContext)throw new Error('Não foi possível criar a superfície de captura.');
   autoRecordingStream=recordingCanvas.captureStream(30);
   if(impactAudioContext&&impactMaster){recordingAudioDestination=impactAudioContext.createMediaStreamDestination();impactMaster.connect(recordingAudioDestination);for(const track of recordingAudioDestination.stream.getAudioTracks())autoRecordingStream.addTrack(track)}
@@ -1096,8 +1099,9 @@ function drawRecordingRoundRect(ctx,x,y,width,height,radius){
 function drawRecordingFrame(){
  if(!autoRecorder||autoRecorder.state!=='recording'||!recordingCanvas||!recordingContext)return;
  const ctx=recordingContext;
- if(recordingCanvas.width!==renderer.domElement.width)recordingCanvas.width=renderer.domElement.width;
- if(recordingCanvas.height!==renderer.domElement.height)recordingCanvas.height=renderer.domElement.height;
+ const targetWidth=evenCaptureDimension(renderer.domElement.width),targetHeight=evenCaptureDimension(renderer.domElement.height);
+ if(recordingCanvas.width!==targetWidth)recordingCanvas.width=targetWidth;
+ if(recordingCanvas.height!==targetHeight)recordingCanvas.height=targetHeight;
  ctx.drawImage(renderer.domElement,0,0,recordingCanvas.width,recordingCanvas.height);
  const sx=recordingCanvas.width/Math.max(1,innerWidth),sy=recordingCanvas.height/Math.max(1,innerHeight);ctx.save();ctx.scale(sx,sy);
  if(!ui.hud.classList.contains('hidden')){
@@ -1195,7 +1199,7 @@ async function convertAutoRecordingToMp4(){
  setConversionProgress(1,'Iniciando conversão…');
  ui.conversionStatus.textContent='Preparando o conversor. A barra acompanhará downloads e codificação.';
  await new Promise(resolve=>requestAnimationFrame(()=>resolve()));
- let ffmpeg=null,coreUrl=null,wasmUrl=null;
+ let ffmpeg=null,coreUrl=null,wasmUrl=null,ffmpegDiagnostics=[];
  try{
   const packageBase='https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.15/dist/esm';
   setConversionProgress(2,'Carregando a biblioteca de conversão…',true);
@@ -1216,7 +1220,12 @@ async function convertAutoRecordingToMp4(){
   });
   ffmpeg.on('log',event=>{
    const message=String(event?.message||'');
-   if(/error|invalid|failed/i.test(message))console.warn('FFmpeg:',message);
+   if(message){ffmpegDiagnostics.push(message);if(ffmpegDiagnostics.length>60)ffmpegDiagnostics.shift();}
+   if(/error|invalid|failed|not divisible|libx264/i.test(message))console.warn('FFmpeg:',message);
+   if(/Video:/.test(message)){
+    const dimensions=message.match(/\b(\d{2,5})x(\d{2,5})\b/);
+    if(dimensions)console.info('[FGP] Resolução do vídeo de entrada:',dimensions[1]+'x'+dimensions[2]);
+   }
    const durationMatch=message.match(/Duration:\s*(\d+):(\d+):([\d.]+)/);
    if(durationMatch)mediaDuration=Number(durationMatch[1])*3600+Number(durationMatch[2])*60+Number(durationMatch[3]);
    const timeMatch=message.match(/time=(\d+):(\d+):([\d.]+)/);
@@ -1236,7 +1245,7 @@ async function convertAutoRecordingToMp4(){
   setConversionProgress(55,'Enviando WebM ao conversor…');
   await withConversionTimeout(ffmpeg.writeFile('corrida.webm',inputBytes),120000,'O WebM demorou mais de 2 minutos para ser carregado na memória do conversor.');
   setConversionProgress(58,'Arquivo carregado. Iniciando codificação H.264/AAC…',true);
-  const args=['-i','corrida.webm','-map','0:v:0','-map','0:a?','-c:v','libx264','-preset','ultrafast','-crf','23','-pix_fmt','yuv420p','-c:a','aac','-b:a','128k','-movflags','+faststart','animacao-fgp.mp4'];
+  const args=['-i','corrida.webm','-map','0:v:0','-map','0:a?','-vf','scale=trunc(iw/2)*2:trunc(ih/2)*2,format=yuv420p','-c:v','libx264','-preset','ultrafast','-crf','23','-pix_fmt','yuv420p','-c:a','aac','-b:a','128k','-movflags','+faststart','animacao-fgp.mp4'];
   const exitCode=await withConversionTimeout(ffmpeg.exec(args,900000),960000,'A codificação passou de 15 minutos e foi interrompida para evitar espera indefinida.');
   if(exitCode!==0)throw new Error('FFmpeg encerrou com código '+exitCode+'. O WebM original foi preservado.');
   setConversionProgress(93,'Codificação concluída. Montando o MP4…');
@@ -1249,7 +1258,7 @@ async function convertAutoRecordingToMp4(){
   ui.conversionStatus.textContent='MP4 convertido e baixado com sucesso! 🎬';
   ui.convertMp4.textContent='MP4 CONCLUÍDO ✓';
  }catch(error){
-  console.error('Falha ao converter a gravação para MP4.',error);
+  console.error('Falha ao converter a gravação para MP4.',error,{inputMimeType:autoRecordingBlob?.type,inputSizeBytes:autoRecordingBlob?.size,ffmpegDiagnostics:ffmpegDiagnostics.slice(-30)});
   setConversionProgress(0,'Conversão interrompida — WebM original preservado');
   ui.conversionStatus.textContent='A conversão falhou: '+(error?.message||String(error));
  }finally{

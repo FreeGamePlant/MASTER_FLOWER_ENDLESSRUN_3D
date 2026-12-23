@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="pt-BR">
 <head>
+<link rel="icon" href="data:,">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <meta name="theme-color" content="#101522">
@@ -1015,12 +1016,12 @@ function refreshPathObjects(){
 const ui={speedMilestone:document.querySelector('#speedMilestone'),speedMilestoneTitle:document.querySelector('#speedMilestoneTitle'),speedMilestoneValue:document.querySelector('#speedMilestoneValue'),menu:document.querySelector('#menu'),start:document.querySelector('#start'),over:document.querySelector('#gameover'),hud:document.querySelector('#hud'),speed:document.querySelector('#speed'),distance:document.querySelector('#distance'),theme:document.querySelector('#themeLabel'),speedProgress:document.querySelector('#speedProgress'),cinematicHud:document.querySelector('#cinematicHud'),cinematicTitle:document.querySelector('#cinematicTitle'),cinematicSubtitle:document.querySelector('#cinematicSubtitle'),cinematicProgress:document.querySelector('#cinematicProgress'),flash:document.querySelector('#flashOverlay'),finish:document.querySelector('#finish'),recordingResult:document.querySelector('#recordingResult'),recordingStatus:document.querySelector('#recordingStatus'),convertMp4:document.querySelector('#convertMp4'),downloadWebm:document.querySelector('#downloadWebm'),conversionStatus:document.querySelector('#conversionStatus'),conversionTrack:document.querySelector('#conversionTrack'),conversionProgressBar:document.querySelector('#conversionProgressBar'),conversionProgressLabel:document.querySelector('#conversionProgressLabel'),mode:document.querySelector('#modeLabel'),result:document.querySelector('#result'),hint:document.querySelector('#mobileHint')};
 let state='menu',mode='manual',distance=0,jumpY=0,jumpV=0,last=performance.now(),cameraYaw=0,autoCooldown=0,autoTargetX=0,cameraShotIndex=0,cameraShotTimer=0;
 
-let autoRecorder=null,autoRecordingStream=null,autoRecordingChunks=[],autoRecordingBlob=null,autoRecordingError='',autoRecordingBusy=false,recordingCanvas=null,recordingContext=null,recordingAudioDestination=null;
+let autoRecorder=null,autoRecordingStream=null,autoRecordingChunks=[],autoRecordingBlob=null,autoRecordingError='',autoRecordingFallbackNotice='',autoRecordingBusy=false,recordingCanvas=null,recordingContext=null,recordingAudioDestination=null;
 function resetAutoRecording(){
  if(autoRecorder){autoRecorder.ondataavailable=null;autoRecorder.onstop=null;autoRecorder.onerror=null;try{if(autoRecorder.state!=='inactive')autoRecorder.stop()}catch(error){console.warn('Não foi possível encerrar a gravação anterior.',error)}}
  if(autoRecordingStream)autoRecordingStream.getTracks().forEach(track=>track.stop());
  if(recordingAudioDestination&&impactMaster){try{impactMaster.disconnect(recordingAudioDestination)}catch(error){console.warn(error)}}
- recordingAudioDestination=null;autoRecorder=null;autoRecordingStream=null;autoRecordingChunks=[];autoRecordingBlob=null;autoRecordingError='';autoRecordingBusy=false;recordingCanvas=null;recordingContext=null;
+ recordingAudioDestination=null;autoRecorder=null;autoRecordingStream=null;autoRecordingChunks=[];autoRecordingBlob=null;autoRecordingError='';autoRecordingFallbackNotice='';autoRecordingBusy=false;recordingCanvas=null;recordingContext=null;
  ui.recordingResult.classList.add('hidden');ui.recordingStatus.textContent='Finalizando a gravação...';ui.conversionStatus.textContent='A conversão será iniciada somente quando você clicar.';
  ui.convertMp4.disabled=true;ui.convertMp4.classList.remove('hidden');ui.downloadWebm.disabled=true;ui.downloadWebm.textContent='BAIXAR VÍDEO';setConversionProgress(0,'Aguardando a finalização da gravação',false);
 }
@@ -1034,53 +1035,126 @@ function getRecordingTypeCandidates(){
 function startAutoRecording(){
  resetAutoRecording();if(mode!=='auto')return;
  if(!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream){autoRecordingError='Este navegador não oferece captura de vídeo. A partida continuará normalmente.';return}
- const candidates=getRecordingTypeCandidates();
- if(!candidates.length){autoRecordingError='Este navegador não oferece MP4 nem WebM para gravação.';return}
+ const supportedTypes=getRecordingTypeCandidates();
+ if(!supportedTypes.length){autoRecordingError='Este navegador não oferece MP4 nem WebM para gravação.';return}
+ const mp4Types=supportedTypes.filter(type=>type.toLowerCase().includes('mp4'));
+ const webmTypes=supportedTypes.filter(type=>type.toLowerCase().includes('webm'));
+ if(!mp4Types.length)autoRecordingFallbackNotice='Este navegador não confirmou suporte a gravação MP4; será usado WebM.';
+ const presets=[
+  {videoBitsPerSecond:2500000,audioBitsPerSecond:128000},
+  {videoBitsPerSecond:1600000,audioBitsPerSecond:96000},
+  {videoBitsPerSecond:1000000},
+  {}
+ ];
+ const attempts=[
+  ...mp4Types.flatMap(mimeType=>presets.map(settings=>({mimeType,settings}))),
+  ...webmTypes.flatMap(mimeType=>presets.map(settings=>({mimeType,settings})))
+ ];
  try{
   recordingCanvas=document.createElement('canvas');recordingCanvas.width=renderer.domElement.width;recordingCanvas.height=renderer.domElement.height;recordingContext=recordingCanvas.getContext('2d',{alpha:false});
   if(!recordingContext)throw new Error('Não foi possível criar a superfície de captura.');
   autoRecordingStream=recordingCanvas.captureStream(30);
   if(impactAudioContext&&impactMaster){recordingAudioDestination=impactAudioContext.createMediaStreamDestination();impactMaster.connect(recordingAudioDestination);for(const track of recordingAudioDestination.stream.getAudioTracks())autoRecordingStream.addTrack(track)}
-  let started=false,lastStartError=null;
-  for(const mimeType of candidates){
-   let candidate=null;
-   try{
-    candidate=new MediaRecorder(autoRecordingStream,{mimeType,videoBitsPerSecond:4500000,audioBitsPerSecond:160000});
-    candidate.ondataavailable=event=>{if(event.data&&event.data.size>0)autoRecordingChunks.push(event.data)};
-    candidate.onerror=event=>{autoRecordingError='A gravação foi interrompida pelo navegador.';console.warn('Falha na gravação automática.',event.error||event)};
-    candidate.onstop=()=>{
-     if(autoRecordingStream)autoRecordingStream.getTracks().forEach(track=>track.stop());
-     if(recordingAudioDestination&&impactMaster){try{impactMaster.disconnect(recordingAudioDestination)}catch(error){console.warn(error)}}recordingAudioDestination=null;
-     const actualType=candidate.mimeType||mimeType;
-     autoRecordingBlob=autoRecordingChunks.length?new Blob(autoRecordingChunks,{type:actualType}):null;
-     if(autoRecordingBlob&&autoRecordingBlob.size>0){
-      const isMp4=autoRecordingBlob.type.toLowerCase().includes('mp4');
-      const size=(autoRecordingBlob.size/1048576).toFixed(1);
-      ui.recordingStatus.textContent=(isMp4?'Vídeo MP4 pronto (':'Vídeo WebM pronto (')+size+' MB).';
-      ui.downloadWebm.textContent=isMp4?'BAIXAR MP4':'BAIXAR WEBM ORIGINAL';
-      ui.downloadWebm.disabled=false;
-      ui.convertMp4.classList.toggle('hidden',isMp4);
-      ui.convertMp4.disabled=isMp4;
-      ui.conversionStatus.textContent=isMp4?'O navegador gravou diretamente em MP4. Não é necessário converter.':'Este navegador gravou em WebM. Converta para MP4 ou baixe o WebM original.';
-      setConversionProgress(isMp4?100:0,isMp4?'MP4 pronto — conversão dispensada':'Pronto para converter',false);
-     }else{
-      ui.recordingStatus.textContent=autoRecordingError||'O navegador não conseguiu finalizar o vídeo. A corrida foi concluída normalmente.';
-      ui.downloadWebm.disabled=true;ui.convertMp4.disabled=true;
-     }
-    };
-    autoRecorder=candidate;
-    // Sem timeslice: o navegador fecha corretamente a duração/índice do contêiner ao parar.
-    candidate.start();
-    started=true;
-    break;
-   }catch(error){
-    lastStartError=error;
-    if(candidate){candidate.ondataavailable=null;candidate.onstop=null;candidate.onerror=null;try{if(candidate.state!=='inactive')candidate.stop()}catch(stopError){console.warn(stopError)}}
-    autoRecorder=null;
-    autoRecordingChunks=[];
+  let attemptIndex=0,currentRecorder=null,pendingFallback=null,fallbackWatchdog=null,finalized=false;
+  const cleanupTracks=()=>{
+   if(autoRecordingStream)autoRecordingStream.getTracks().forEach(track=>track.stop());
+   if(recordingAudioDestination&&impactMaster){try{impactMaster.disconnect(recordingAudioDestination)}catch(error){console.warn(error)}}
+   recordingAudioDestination=null;autoRecordingStream=null;recordingCanvas=null;recordingContext=null;
+  };
+  const finalizeRecorder=(recorder,mimeType)=>{
+   if(finalized)return;
+   finalized=true;
+   if(fallbackWatchdog)clearTimeout(fallbackWatchdog);
+   const actualType=recorder?.mimeType||mimeType||'video/webm';
+   autoRecordingBlob=autoRecordingChunks.length?new Blob(autoRecordingChunks,{type:actualType}):null;
+   cleanupTracks();
+   if(autoRecorder===recorder)autoRecorder=null;
+   if(autoRecordingBlob&&autoRecordingBlob.size>0){
+    const isMp4=autoRecordingBlob.type.toLowerCase().includes('mp4');
+    const size=(autoRecordingBlob.size/1048576).toFixed(1);
+    ui.recordingStatus.textContent=(autoRecordingError?'Gravação interrompida parcialmente (':'Vídeo '+(isMp4?'MP4':'WebM')+' pronto (')+size+' MB).';
+    ui.downloadWebm.textContent=isMp4?'BAIXAR MP4':'BAIXAR WEBM ORIGINAL';
+    ui.downloadWebm.disabled=false;
+    ui.convertMp4.classList.toggle('hidden',isMp4);
+    ui.convertMp4.disabled=isMp4;
+    ui.conversionStatus.textContent=isMp4?'O navegador gravou diretamente em MP4. Não é necessário converter.':(autoRecordingFallbackNotice||'Este navegador gravou em WebM. Converta para MP4 ou baixe o WebM original.');
+    setConversionProgress(isMp4?100:0,isMp4?'MP4 pronto — conversão dispensada':'Pronto para converter',false);
+   }else{
+    ui.recordingStatus.textContent=autoRecordingError||'O navegador não conseguiu finalizar o vídeo. A corrida foi concluída normalmente.';
+    ui.conversionStatus.textContent=autoRecordingFallbackNotice||'Nenhum formato de vídeo conseguiu iniciar neste navegador.';
+    ui.downloadWebm.disabled=true;ui.convertMp4.disabled=true;
    }
-  }
-  if(!started)throw lastStartError||new Error('Nenhum formato de gravação pôde ser iniciado.');
+  };
+  const startNextAttempt=()=>{
+   while(attemptIndex<attempts.length){
+    const attempt=attempts[attemptIndex++];
+    let candidate=null;
+    try{
+     const options={mimeType:attempt.mimeType,...attempt.settings};
+     candidate=new MediaRecorder(autoRecordingStream,options);
+     currentRecorder=candidate;autoRecorder=candidate;
+     candidate.ondataavailable=event=>{
+      if(candidate!==currentRecorder||pendingFallback===candidate)return;
+      if(event.data&&event.data.size>0)autoRecordingChunks.push(event.data);
+     };
+     candidate.onerror=event=>{
+      if(candidate!==currentRecorder||pendingFallback===candidate)return;
+      const detail=event?.error||event;
+      console.error('Falha ao gravar em '+attempt.mimeType+'.',detail);
+      if(autoRecordingChunks.length===0&&attemptIndex<attempts.length){
+       pendingFallback=candidate;
+       autoRecordingFallbackNotice='O navegador recusou uma configuração de gravação. O jogo está tentando automaticamente outra configuração e, se necessário, WebM.';
+       autoRecordingError='';
+       const fallbackToWebM=attempt.mimeType.toLowerCase().includes('mp4')&&attempts.slice(attemptIndex).some(item=>item.mimeType.toLowerCase().includes('webm'));
+       if(fallbackToWebM)autoRecordingFallbackNotice='O codificador recusou a configuração MP4. O jogo está trocando automaticamente para WebM; depois você poderá converter para MP4.';
+       try{if(candidate.state==='recording')candidate.stop()}catch(stopError){console.warn('Não foi possível encerrar o gravador recusado.',stopError)}
+       fallbackWatchdog=setTimeout(()=>{
+        if(pendingFallback===candidate){
+         pendingFallback=null;currentRecorder=null;autoRecorder=null;autoRecordingChunks=[];
+         console.warn('O gravador anterior não emitiu stop; iniciando o próximo formato.');
+         startNextAttempt();
+        }
+       },1500);
+      }else{
+       autoRecordingError='A gravação foi interrompida pelo codificador: '+(detail?.message||detail?.name||'erro de codificação');
+       try{if(candidate.state==='recording')candidate.stop()}catch(stopError){console.warn(stopError)}
+      }
+     };
+     candidate.onstop=()=>{
+      if(candidate!==currentRecorder)return;
+      if(pendingFallback===candidate){
+       pendingFallback=null;if(fallbackWatchdog)clearTimeout(fallbackWatchdog);
+       currentRecorder=null;autoRecorder=null;autoRecordingChunks=[];
+       console.info('Tentando próximo formato de gravação após falha do codificador.');
+       startNextAttempt();
+       return;
+      }
+      finalizeRecorder(candidate,attempt.mimeType);
+     };
+     candidate.start(1000);
+     autoRecordingError='';
+     if(attempt.mimeType.toLowerCase().includes('webm')&&mp4Types.length){
+      autoRecordingFallbackNotice='O codificador do navegador não aceitou MP4; o jogo iniciou WebM automaticamente.';
+     }else if(attempt.mimeType.toLowerCase().includes('mp4')){
+      autoRecordingFallbackNotice='';
+     }
+     console.info('Gravação automática iniciada:',candidate.mimeType||attempt.mimeType,'videoBitsPerSecond:',candidate.videoBitsPerSecond);
+     return true;
+    }catch(error){
+     console.warn('Configuração de gravação recusada; tentando a próxima.',attempt.mimeType,attempt.settings,error);
+     if(candidate){candidate.ondataavailable=null;candidate.onstop=null;candidate.onerror=null;try{if(candidate.state!=='inactive')candidate.stop()}catch(stopError){console.warn(stopError)}}
+     if(currentRecorder===candidate)currentRecorder=null;
+     if(autoRecorder===candidate)autoRecorder=null;
+     autoRecordingChunks=[];
+    }
+   }
+   autoRecordingError='Todos os formatos e configurações de gravação foram recusados pelo navegador.';
+   console.error(autoRecordingError);
+   cleanupTracks();
+   autoRecorder=null;
+   return false;
+  };
+  if(!startNextAttempt())throw new Error(autoRecordingError);
  }catch(error){
   autoRecordingError='Não foi possível iniciar a gravação: '+(error?.message||'recurso indisponível')+'. A partida continuará normalmente.';
   console.warn(autoRecordingError,error);

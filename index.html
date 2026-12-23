@@ -217,7 +217,7 @@ function themeFor(worldPosition){return THEMES[Math.floor(Math.max(0,worldPositi
 function addSceneryProp(x,z,sideIndex){
  const g=new THREE.Group();
  g.userData.pathBaseX=x;g.userData.pathZ=z;g.userData.initialPathZ=z;g.userData.sideIndex=sideIndex;
- rebuildSceneryProp(g,themeFor(distance-z));
+ rebuildSceneryProp(g,themeFor(-z));
  g.position.set(x,0,z);world.add(g);scenery.push(g);
 }
 function rebuildSceneryProp(g,theme){
@@ -314,7 +314,7 @@ function createPixelEarthTexture(){
  return texture;
 }
 function clearCinematic(){
- if(cinematicGroup){scene.remove(cinematicGroup);cinematicGroup.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material.dispose()}});cinematicGroup=null}
+ if(cinematicGroup){scene.remove(cinematicGroup);cinematicGroup.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){if(Array.isArray(o.material))o.material.forEach(m=>{if(m.map)m.map.dispose();m.dispose()});else{if(o.material.map)o.material.map.dispose();o.material.dispose()}}});cinematicGroup=null}
  earthObject=null;earthBall=null;orbitLine=null;spaceStars=null;earthFragments=[];
  ui.cinematicHud.style.display='none';ui.flash.style.opacity='0';hide(ui.finish);
 }
@@ -527,9 +527,9 @@ document.querySelector('#manual').onclick=()=>{mode='manual';resetRun()};
 document.querySelector('#auto').onclick=()=>{mode='auto';resetRun()};
 document.querySelector('#startButton').onclick=begin;
 document.querySelector('#retry').onclick=resetRun;
-document.querySelector('#back').onclick=()=>{clearCinematic();world.visible=true;sky.visible=true;sunsetSun.visible=true;sunGlow.visible=true;scene.background=new THREE.Color(0x5c456d);scene.fog=new THREE.Fog(0xc36f67,90,260);state='menu';hide(ui.over);hide(ui.start);hide(ui.hud);hide(ui.finish);show(ui.menu);ui.hint.style.display='none'};
+document.querySelector('#back').onclick=()=>{clearCinematic();world.visible=true;sky.visible=true;sunsetSun.visible=true;sunGlow.visible=true;scene.background=new THREE.Color(0x5c456d);scene.fog=new THREE.Fog(0xc36f67,90,260);flower.position.set(0,0,0);flower.scale.setScalar(1);speed=0;distance=0;refreshPathObjects();setCamera(0);state='menu';hide(ui.over);hide(ui.start);hide(ui.hud);hide(ui.finish);show(ui.menu);ui.hint.style.display='none'};
 document.querySelector('#finishRetry').onclick=()=>{resetRun()};
-document.querySelector('#finishMenu').onclick=()=>{clearCinematic();world.visible=true;sky.visible=true;sunsetSun.visible=true;sunGlow.visible=true;scene.background=new THREE.Color(0x5c456d);scene.fog=new THREE.Fog(0xc36f67,90,260);state='menu';hide(ui.finish);hide(ui.hud);show(ui.menu)};
+document.querySelector('#finishMenu').onclick=()=>{clearCinematic();world.visible=true;sky.visible=true;sunsetSun.visible=true;sunGlow.visible=true;scene.background=new THREE.Color(0x5c456d);scene.fog=new THREE.Fog(0xc36f67,90,260);flower.position.set(0,0,0);flower.scale.setScalar(1);flower.rotation.set(0,0,0);speed=0;distance=0;refreshPathObjects();setCamera(0);state='menu';hide(ui.finish);hide(ui.hud);show(ui.menu)};
 renderer.domElement.addEventListener('pointerdown',()=>{if(state==='running')jump()});
 addEventListener('keydown',e=>{if(e.code==='Space'||e.code==='ArrowUp'){e.preventDefault();if(state==='ready')begin();else jump()}});
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});

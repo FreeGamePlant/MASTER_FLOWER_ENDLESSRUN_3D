@@ -23,7 +23,7 @@
 <body>
 <div id="game"></div>
 <div class="hud hidden" id="hud">
- <div class="metric"><small>VELOCIDADE</small><strong id="speed">0</strong><span>m/s</span></div>
+ <div class="metric"><small>VELOCIDADE DO MASTER FLOWER</small><strong id="speed">0</strong><span>m/s</span></div>
  <div class="metric" style="text-align:right"><small>DISTÂNCIA</small><strong id="distance">0</strong><span>metros</span></div>
  <div class="metric" style="text-align:center"><small>AMBIENTE</small><strong id="themeLabel" style="font-size:18px">Cidade</strong><span id="speedProgress">0% da luz</span></div>
 </div>
@@ -290,9 +290,9 @@ function ensureImpactAudio(){
  }
 }
 function playImpactSound(isTrain=false){
+ impactShake=Math.max(impactShake,isTrain?1.35:.62);
  const ctx=ensureImpactAudio();if(!ctx||!impactMaster||!impactNoiseBuffer)return;
  const now=ctx.currentTime;
- impactShake=Math.max(impactShake,isTrain?1.35:.62);
  const noise=ctx.createBufferSource();noise.buffer=impactNoiseBuffer;
  const filter=ctx.createBiquadFilter();filter.type='lowpass';
  filter.frequency.setValueAtTime(isTrain?1850:1450,now);
@@ -350,6 +350,14 @@ function breakObstacleParts(obstacle,parts,force=1){
 }
 function breakTrain(obstacle){
  breakObstacleParts(obstacle,obstacle.mesh.userData.breakables||[],1.05);
+}
+function destroyGroupByImpact(group,force=1.15){
+ const parts=group.children.filter(child=>child.isMesh);
+ if(!parts.length)return false;
+ breakObstacleParts({mesh:group},parts,force);
+ group.visible=false;
+ impactShake=Math.max(impactShake,1.05);
+ return true;
 }
 function updateTowerExitQueue(dt){
  for(let i=towerExitQueue.length-1;i>=0;i--){
@@ -846,6 +854,7 @@ function refreshPathObjects(){
   post.position.set(pathOffset(z)+lane*Math.cos(heading),0,z+lane*Math.sin(heading));post.rotation.y=-heading;
  }
  for(const building of scenery){
+  if(building.userData.destroyed)continue;
   const z=building.userData.pathZ,routeS=distance-z,heading=curveHeading(routeS),side=building.userData.pathBaseX;
   building.position.set(pathOffset(z)+side*Math.cos(heading),0,z+side*Math.sin(heading));
   building.rotation.y=-heading;
@@ -1144,6 +1153,7 @@ function update(dt){
  }
  dustAttribute.needsUpdate=true;
  for(const prop of scenery){
+  if(prop.userData.destroyed)continue;
   prop.userData.pathZ+=worldSpeed*dt;
   if(prop.userData.pathZ>25){
    prop.userData.pathZ-=650;
@@ -1162,6 +1172,27 @@ function update(dt){
    o.mesh.rotation.y+=o.throwSpin.y*dt;
    o.mesh.rotation.z+=o.throwSpin.z*dt;
    o.mesh.scale.multiplyScalar(Math.max(.985,1-.22*dt));
+   // Objetos lançados pelo Master Flower podem provocar reações em cadeia.
+   let collided=false;
+   for(const target of obstacles){
+    if(target===o||target.thrown||target.destroyed)continue;
+    const dx=o.mesh.position.x-target.mesh.position.x,dz=o.mesh.position.z-target.mesh.position.z;
+    if(dx*dx+dz*dz<Math.pow(obstacleHalfWidth(target.type)+1.45,2)&&o.mesh.position.y<obstacleClearance(target.type)+2){
+     destroyGroupByImpact(target.mesh,1.2);world.remove(target.mesh);target.destroyed=true;
+     impactShake=Math.max(impactShake,1.25);playImpactSound(false);collided=true;break;
+    }
+   }
+   if(!collided){
+    for(const prop of scenery){
+     if(prop.userData.destroyed)continue;
+     const dx=o.mesh.position.x-prop.position.x,dz=o.mesh.position.z-prop.position.z;
+     if(dx*dx+dz*dz<13&&o.mesh.position.y<9){
+      if(destroyGroupByImpact(prop,1.05)){prop.userData.destroyed=true;world.remove(prop);impactShake=Math.max(impactShake,1.1);playImpactSound(false);}
+      collided=true;break;
+     }
+    }
+   }
+   if(collided){o.destroyed=true;world.remove(o.mesh)}
    continue;
   }
   const previousZ=o.z;

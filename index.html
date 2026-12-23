@@ -183,7 +183,8 @@ function fitSprite(texture){
   const ratio=image.width/image.height;
   const height=3.4;
   const width=height*ratio;
-  sprite.scale.set(width,height,1);
+  // Espelhamento horizontal solicitado: mantém altura e proporção, invertendo apenas o eixo X.
+  sprite.scale.set(-width,height,1);
   sprite.position.y=height*.5;
  }
 }
@@ -687,6 +688,16 @@ function update(dt){
  }
 
  for(const o of obstacles){
+  if(o.thrown){
+   o.throwAge+=dt;
+   o.throwVelocity.y-=18*dt;
+   o.mesh.position.addScaledVector(o.throwVelocity,dt);
+   o.mesh.rotation.x+=o.throwSpin.x*dt;
+   o.mesh.rotation.y+=o.throwSpin.y*dt;
+   o.mesh.rotation.z+=o.throwSpin.z*dt;
+   o.mesh.scale.multiplyScalar(Math.max(.985,1-.22*dt));
+   continue;
+  }
   const previousZ=o.z;
   o.z+=worldSpeed*dt;
   const routeS=distance-o.z,heading=curveHeading(routeS);
@@ -696,11 +707,23 @@ function update(dt){
   const inCollisionZone=(o.z>-.95&&o.z<1.15)||crossedPlayer;
   const horizontalHit=Math.abs(flower.position.x-o.mesh.position.x)<obstacleHalfWidth(o.type)+.62;
   if(!o.hit&&inCollisionZone&&horizontalHit&&jumpY<obstacleClearance(o.type)){
-   o.hit=true;endRun();break;
+   o.hit=true;
+   if(mode==='auto'){
+    // No modo automático, o obstáculo é arremessado para fora da pista em vez de encerrar a partida.
+    const side=o.mesh.position.x>=flower.position.x?1:-1;
+    o.thrown=true;o.throwAge=0;
+    o.throwVelocity=new THREE.Vector3(side*(7+Math.random()*5),7+Math.random()*4,-(5+Math.random()*8));
+    o.throwSpin=new THREE.Vector3(5+Math.random()*7,6+Math.random()*9,4+Math.random()*8);
+   }else{
+    endRun();break;
+   }
   }
  }
  for(let i=obstacles.length-1;i>=0;i--){
-  if(obstacles[i].z>15){world.remove(obstacles[i].mesh);obstacles.splice(i,1)}
+  const o=obstacles[i];
+  if(o.thrown?(o.throwAge>2.8||o.mesh.position.y< -3||Math.abs(o.mesh.position.x)>28):o.z>15){
+   world.remove(o.mesh);obstacles.splice(i,1);
+  }
  }
  while(obstacles.length<6){spawnZ=Math.min(spawnZ,-Math.max(100,worldSpeed*2.3));spawnWave()}
  refreshPathObjects();

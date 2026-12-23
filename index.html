@@ -709,9 +709,8 @@ function makeObstacle(type,x,z){
   for(const sideSign of [-1,1]){
    for(let floor=0;floor<7;floor++){
     const y=2.5+floor*2.65;
-    for(let z=-4.7;z<=4.8;z+=2.35){
-     addBox(.12,1.25,.12,glass,sideSign*6.6,y,z+.02);
-     addBox(.12,1.25,.12,glass,sideSign*4.15,y,z+.02);
+    for(const xOffset of [-1.45,0,1.45])for(const facadeZ of [-6.58,6.58]){
+     addBox(1.15,1.25,.12,glass,sideSign*(6.6+xOffset),y,facadeZ);
     }
    }
   }
@@ -1080,7 +1079,7 @@ function autoThink(){
 function update(dt){
  if(state==='earth'){updateEarthCinematic(dt);return}
  if(state==='destroying'){updateDestruction(dt);return}
- updateTrainDebris(dt);updateTowerExitQueue(dt);
+ updateTrainDebris(dt);
  if(state==='trainImpact'){
   runClock+=dt;
   trainImpactDelay=Math.max(0,trainImpactDelay-dt);
@@ -1191,6 +1190,7 @@ function update(dt){
    }
   }
  }
+ updateTowerExitQueue(dt);
  for(let i=obstacles.length-1;i>=0;i--){
   const o=obstacles[i];
   if(o.destroyed||(o.thrown?(o.throwAge>2.8||o.mesh.position.y< -3||Math.abs(o.mesh.position.x)>28):o.z>15)){

@@ -17,6 +17,15 @@
 #finish .panel{border-color:#ffcc7a66;background:#171522f2}
 #finish .brand{color:#ffe0a0}
 #speed{font-size:clamp(15px,2.4vw,26px);letter-spacing:-.035em}
+#speedMilestone{position:fixed;left:50%;top:44%;width:min(760px,calc(100% - 28px));z-index:8;visibility:hidden;pointer-events:none;text-align:center;transform:translate(-50%,-50%);padding:20px 24px;border:2px solid #ffe08a;border-radius:20px;background:linear-gradient(110deg,#111827f2,#28344af2);box-shadow:0 0 28px #ffb84d88,0 14px 50px #0009;color:#fff}
+#speedMilestone .milestone-kicker{display:block;font-size:clamp(10px,2vw,13px);letter-spacing:.24em;color:#ffd98c;margin-bottom:7px;font-weight:900}
+#speedMilestone strong{display:block;font-size:clamp(21px,5.4vw,42px);line-height:1.08;letter-spacing:.025em;font-weight:1000;text-wrap:balance}
+#speedMilestone .milestone-value{display:block;margin-top:9px;color:#ffe5b0;font-size:clamp(13px,2.6vw,19px);font-weight:900;letter-spacing:.12em}
+#speedMilestone.enter{visibility:visible;animation:milestoneEnter .62s cubic-bezier(.16,.9,.24,1.15) both}
+#speedMilestone.exit{visibility:visible;animation:milestoneExit .52s cubic-bezier(.7,0,.84,.2) both}
+@keyframes milestoneEnter{from{transform:translate(115vw,-50%) scale(.72) rotate(4deg);opacity:0}to{transform:translate(-50%,-50%) scale(1) rotate(0);opacity:1}}
+@keyframes milestoneExit{from{transform:translate(-50%,-50%) scale(1);opacity:1}to{transform:translate(-145vw,-50%) scale(.82) rotate(-3deg);opacity:0}}
+@media(max-width:520px){#speedMilestone{top:43%;padding:16px 12px;border-radius:15px}}
 @media(max-width:520px){.hud{inset:9px 9px auto;gap:6px}.metric{min-width:0;flex:1;padding:7px 8px}.metric small{font-size:8px}.metric strong{font-size:clamp(15px,4.2vw,23px)}.metric span{font-size:10px}}
 </style>
 </head>
@@ -26,6 +35,11 @@
  <div class="metric"><small>VELOCIDADE DO MASTER FLOWER</small><strong id="speed">0</strong><span>m/s</span></div>
  <div class="metric" style="text-align:right"><small>DISTÂNCIA</small><strong id="distance">0</strong><span>metros</span></div>
  <div class="metric" style="text-align:center"><small>AMBIENTE</small><strong id="themeLabel" style="font-size:18px">Cidade</strong><span id="speedProgress">0% da luz</span></div>
+</div>
+<div id="speedMilestone" aria-live="polite">
+ <span class="milestone-kicker">NOVO MARCO DE VELOCIDADE</span>
+ <strong id="speedMilestoneTitle"></strong>
+ <span class="milestone-value" id="speedMilestoneValue"></span>
 </div>
 <div class="overlay" id="menu"><div class="panel">
  <p class="brand">🌻 MASTER FLOWER</p><p class="sub">ENDLESS RUN 3D · FGP</p>
@@ -257,7 +271,7 @@ function updateSpeedStreaks(metersPerSecond,now){
  speedStreakGeometry.attributes.position.needsUpdate=true;
  speedStreaks.rotation.z=Math.sin(now*.22)*intensity*.018;
 }
-const obstacles=[];const scenery=[];
+const obstacles=[];const scenery=[];const pedestrians=[];
 const skyTraffic=new THREE.Group();scene.add(skyTraffic);
 const aircraft=[],birdFlocks=[];
 const trainDebris=[],towerExitQueue=[];
@@ -352,7 +366,7 @@ function breakTrain(obstacle){
  breakObstacleParts(obstacle,obstacle.mesh.userData.breakables||[],1.05);
 }
 function destroyGroupByImpact(group,force=1.15){
- const parts=group.children.filter(child=>child.isMesh);
+ const parts=[];group.traverse(child=>{if(child.isMesh)parts.push(child)});
  if(!parts.length)return false;
  breakObstacleParts({mesh:group},parts,force);
  group.visible=false;
@@ -605,6 +619,37 @@ function rebuildSceneryProp(g,theme){
  }
 }
 for(let z=-20;z>-620;z-=24){addSceneryProp(-14-Math.random()*6,z,0);addSceneryProp(14+Math.random()*6,z-10,1)}
+function createPedestrian(lane,z){
+ const g=new THREE.Group(),skin=mat(0xd9a77f),shirt=mat([0x3d78a8,0xc26b48,0x6b8d54,0x8a6da8,0xd1a34e][Math.floor(Math.random()*5)]),pants=mat(0x354052);
+ const torso=new THREE.Mesh(new THREE.BoxGeometry(.48,.72,.27),shirt);torso.position.y=1.12;g.add(torso);
+ const head=new THREE.Mesh(new THREE.SphereGeometry(.19,10,8),skin);head.position.y=1.66;g.add(head);
+ const limb=(x,y,h,m)=>{const p=new THREE.Group();p.position.set(x,y,0);const mesh=new THREE.Mesh(new THREE.BoxGeometry(.18,h,.18),m);mesh.position.y=-h/2;p.add(mesh);g.add(p);return p};
+ const arms=[limb(-.34,1.38,.62,skin),limb(.34,1.38,.62,skin)],legs=[limb(-.14,.78,.67,pants),limb(.14,.78,.67,pants)];
+ g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});
+ g.position.set(pathOffset(z)+lane,0,z);world.add(g);pedestrians.push({mesh:g,lane,pathZ:z,phase:Math.random()*6,arms,legs,ragdoll:false,panic:false,velocity:new THREE.Vector3(),spin:new THREE.Vector3(),age:0});
+}
+function ragdollPedestrian(p,side=1){
+ if(p.ragdoll)return;p.ragdoll=true;p.age=0;p.velocity.set(side*(8+Math.random()*5),7+Math.random()*4,-(9+Math.random()*6));p.spin.set(7,-10,8);impactShake=Math.max(impactShake,.85);playImpactSound(false);
+}
+function updatePedestrians(dt){
+ for(let i=pedestrians.length-1;i>=0;i--){
+  const p=pedestrians[i],g=p.mesh;
+  if(p.ragdoll){
+   p.age+=dt;p.velocity.y-=15*dt;g.position.addScaledVector(p.velocity,dt);g.rotation.x+=p.spin.x*dt;g.rotation.y+=p.spin.y*dt;g.rotation.z+=p.spin.z*dt;
+   p.arms.forEach((a,j)=>a.rotation.z=Math.sin(p.age*14+j*2)*.9);p.legs.forEach((a,j)=>a.rotation.x=Math.cos(p.age*12+j)*.7);
+   if(g.position.y<.12){g.position.y=.12;p.velocity.y=Math.max(0,p.velocity.y)*-.18;p.velocity.x*=.82;p.velocity.z*=.82;p.spin.multiplyScalar(.86)}
+   if(p.age>4.5||Math.abs(g.position.x)>32||g.position.z>32){world.remove(g);pedestrians.splice(i,1)}continue;
+  }
+  p.pathZ+=worldSpeed*dt;p.panic=speed>=30;p.phase+=dt*(p.panic?13:5.5);
+  p.arms.forEach((a,j)=>{a.rotation.x=Math.sin(p.phase+j*Math.PI)*(p.panic?1.15:.5);a.rotation.z=p.panic?(j?-.25:.25):0});
+  p.legs.forEach((a,j)=>a.rotation.x=Math.sin(p.phase+j*Math.PI)*.65);
+  if(p.panic)p.lane=THREE.MathUtils.clamp(p.lane+Math.sin(runClock*4+p.phase)*.018,-3.25,3.25);
+  const h=curveHeading(distance-p.pathZ);g.position.set(pathOffset(p.pathZ)+p.lane*Math.cos(h),0,p.pathZ+p.lane*Math.sin(h));g.rotation.y=-h;
+  if(p.pathZ>25){p.pathZ-=650;p.lane=(Math.random()-.5)*5.8}
+  if(Math.abs(p.pathZ)<1.05&&Math.abs(flower.position.x-g.position.x)<1.05&&jumpY<1.15)ragdollPedestrian(p,flower.position.x>=g.position.x?1:-1);
+ }
+}
+
 function makeObstacle(type,x,z){
  const g=new THREE.Group();g.userData.wheels=[];g.userData.breakables=[];
  const addBox=(w,h,d,color,x0,y,z0)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(color));m.position.set(x0,y,z0);g.add(m);return m};
@@ -874,17 +919,57 @@ function refreshPathObjects(){
  }
 }
 
-const ui={menu:document.querySelector('#menu'),start:document.querySelector('#start'),over:document.querySelector('#gameover'),hud:document.querySelector('#hud'),speed:document.querySelector('#speed'),distance:document.querySelector('#distance'),theme:document.querySelector('#themeLabel'),speedProgress:document.querySelector('#speedProgress'),cinematicHud:document.querySelector('#cinematicHud'),cinematicTitle:document.querySelector('#cinematicTitle'),cinematicSubtitle:document.querySelector('#cinematicSubtitle'),cinematicProgress:document.querySelector('#cinematicProgress'),flash:document.querySelector('#flashOverlay'),finish:document.querySelector('#finish'),mode:document.querySelector('#modeLabel'),result:document.querySelector('#result'),hint:document.querySelector('#mobileHint')};
+const ui={speedMilestone:document.querySelector('#speedMilestone'),speedMilestoneTitle:document.querySelector('#speedMilestoneTitle'),speedMilestoneValue:document.querySelector('#speedMilestoneValue'),menu:document.querySelector('#menu'),start:document.querySelector('#start'),over:document.querySelector('#gameover'),hud:document.querySelector('#hud'),speed:document.querySelector('#speed'),distance:document.querySelector('#distance'),theme:document.querySelector('#themeLabel'),speedProgress:document.querySelector('#speedProgress'),cinematicHud:document.querySelector('#cinematicHud'),cinematicTitle:document.querySelector('#cinematicTitle'),cinematicSubtitle:document.querySelector('#cinematicSubtitle'),cinematicProgress:document.querySelector('#cinematicProgress'),flash:document.querySelector('#flashOverlay'),finish:document.querySelector('#finish'),mode:document.querySelector('#modeLabel'),result:document.querySelector('#result'),hint:document.querySelector('#mobileHint')};
 let state='menu',mode='manual',distance=0,jumpY=0,jumpV=0,last=performance.now(),cameraYaw=0,autoCooldown=0,autoTargetX=0,cameraShotIndex=0,cameraShotTimer=0;
-const CAMERA_SHOTS=[
- {side:4.2,back:7.2,height:5.2,yaw:0,fov:48,look:0},
- {side:-10.5,back:9.2,height:3.2,yaw:-.2,fov:62,look:-1.1},
- {side:11.2,back:14.2,height:6.4,yaw:.24,fov:51,look:1.3},
- {side:0,back:20.5,height:13.2,yaw:0,fov:56,look:0},
- {side:-2.2,back:5.4,height:2.45,yaw:-.08,fov:43,look:-.75},
- {side:0,back:13.5,height:2.9,yaw:0,fov:68,look:0}
+const speedMilestones=[
+ {speed:10.44,title:'MÉDIA DO RECORDE MUNDIAL DOS 100 METROS',detail:'10,44 m/s · USAIN BOLT'},
+ {speed:12.4,title:'VELOCIDADE MÁXIMA DE USAIN BOLT',detail:'12,4 m/s · SPRINT HUMANO'},
+ {speed:22.2,title:'VELOCIDADE ESTIMADA DE UMA ONÇA-PINTADA',detail:'22,2 m/s · 80 km/h'},
+ {speed:25.9,title:'VELOCIDADE DE UM GUEPARDO',detail:'25,9 m/s · MEDIDO EM CAMPO'},
+ {speed:220,title:'VELOCIDADE DE UM AVIÃO COMERCIAL',detail:'220 m/s · CRUZEIRO'},
+ {speed:7800,title:'VELOCIDADE ORBITAL DE UM FOGUETE',detail:'7.800 m/s · ÓRBITA TERRESTRE'}
 ];
-const cameraRig={side:4.2,back:7.2,height:5.2,yaw:0,fov:48,look:0};
+let speedMilestoneIndex=0,speedMilestoneQueue=[],speedMilestoneActive=false,speedMilestonePhase='idle',speedMilestoneTimer=0;
+function resetSpeedMilestones(){
+ speedMilestoneIndex=0;speedMilestoneQueue=[];speedMilestoneActive=false;speedMilestonePhase='idle';speedMilestoneTimer=0;
+ ui.speedMilestone.classList.remove('enter','exit');ui.speedMilestone.style.visibility='hidden';
+}
+function updateSpeedMilestones(dt){
+ while(speedMilestoneIndex<speedMilestones.length&&speed>=speedMilestones[speedMilestoneIndex].speed){
+  speedMilestoneQueue.push(speedMilestones[speedMilestoneIndex]);speedMilestoneIndex++;
+ }
+ if(speedMilestoneActive){
+  speedMilestoneTimer-=dt;
+  if(speedMilestoneTimer<=0){
+   if(speedMilestonePhase==='hold'){
+    ui.speedMilestone.classList.remove('enter');ui.speedMilestone.classList.add('exit');
+    speedMilestonePhase='exit';speedMilestoneTimer=.55;
+   }else{
+    ui.speedMilestone.classList.remove('exit');ui.speedMilestone.style.visibility='hidden';
+    speedMilestoneActive=false;speedMilestonePhase='idle';
+   }
+  }
+ }
+ if(!speedMilestoneActive&&speedMilestoneQueue.length){
+  const item=speedMilestoneQueue.shift();
+  ui.speedMilestoneTitle.textContent=item.title;
+  ui.speedMilestoneValue.textContent=item.detail;
+  ui.speedMilestone.style.visibility='visible';
+  ui.speedMilestone.classList.remove('exit');ui.speedMilestone.classList.add('enter');
+  speedMilestoneActive=true;speedMilestonePhase='hold';speedMilestoneTimer=2.35;
+ }
+}
+
+const CAMERA_SHOTS=[
+ {side:4.2,back:7.2,height:5.2,yaw:0,fov:48,look:0,roll:0},
+ {side:-12.5,back:10.5,height:3.5,yaw:-.28,fov:64,look:-1.4,roll:-.035},
+ {side:13.5,back:16.5,height:7.2,yaw:.3,fov:52,look:1.6,roll:.028},
+ {side:0,back:24,height:15.5,yaw:0,fov:58,look:0,roll:0},
+ {side:-2.8,back:5.2,height:2.3,yaw:-.1,fov:42,look:-.9,roll:-.012},
+ {side:0,back:15.5,height:3.1,yaw:0,fov:70,look:0,roll:0}
+];
+const cameraRig={side:4.2,back:7.2,height:5.2,yaw:0,fov:48,look:0,roll:0};
+for(let i=0;i<22;i++)createPedestrian((Math.random()-.5)*5.8,-24-i*25-Math.random()*12);
 let cinematicClock=0,orbitAngle=0,orbitLaps=0,destroyClock=0,earthObject=null,earthBall=null,orbitLine=null,cinematicGroup=null,spaceStars=null,earthFragments=[],flowerFlightStart=null,flowerFlightEnd=null;
 const recordKey='fgp_master_flower_endless_record_v1';let record=0;try{record=Number(localStorage.getItem(recordKey)||0)}catch(error){console.warn('Armazenamento local indisponível.',error)}
 function show(el){el.classList.remove('hidden')}function hide(el){el.classList.add('hidden')}
@@ -1020,7 +1105,7 @@ function updateDestruction(dt){
 }
 function setCamera(dt){
  const shot=CAMERA_SHOTS[cameraShotIndex];
- for(const key of ['side','back','height','yaw','fov','look'])cameraRig[key]=THREE.MathUtils.damp(cameraRig[key],shot[key],2.8,dt);
+ for(const key of ['side','back','height','yaw','fov','look','roll'])cameraRig[key]=THREE.MathUtils.damp(cameraRig[key],shot[key]??0,key==='fov'?2.6:1.85,dt);
  const speedFeel=visualSpeedIntensity(worldSpeed);
  const desired=curveHeading(distance)+cameraRig.yaw+Math.sin(distance*.004)*.035;
  cameraYaw=THREE.MathUtils.damp(cameraYaw,desired,2.8,dt);
@@ -1034,7 +1119,8 @@ function setCamera(dt){
   height+Math.cos(runClock*21)*speedFeel*.045+Math.sin(runClock*117)*shake*.09,
   rightZ*cameraRig.side+backZ*zoom+Math.cos(runClock*83)*shake*.08
  );
- camera.lookAt(flower.position.x+Math.sin(cameraYaw)*7+rightX*cameraRig.look,1.35,-Math.cos(cameraYaw)*7+rightZ*cameraRig.look);
+ camera.lookAt(flower.position.x+Math.sin(cameraYaw)*7+rightX*cameraRig.look,1.35+Math.sin(runClock*1.1)*speedFeel*.22,-Math.cos(cameraYaw)*7+rightZ*cameraRig.look);
+  camera.rotateZ(cameraRig.roll+Math.sin(runClock*1.8)*speedFeel*.006);
  const targetFov=THREE.MathUtils.clamp(cameraRig.fov+speedFeel*15,46,78);
  if(Math.abs(camera.fov-targetFov)>.08){camera.fov=THREE.MathUtils.damp(camera.fov,targetFov,2.2,dt);camera.updateProjectionMatrix()}
  // O plano é alinhado ao vetor real entre Master Flower e câmera, incluindo o deslocamento lateral.
@@ -1047,8 +1133,10 @@ function resetRun(){
  flower.visible=true;flower.scale.setScalar(1);flower.rotation.set(0,0,0);sprite.rotation.set(0,0,0);flameGroup.visible=false;speedStreaks.visible=false;
  for(const o of obstacles)world.remove(o.mesh);
  obstacles.length=0;
- speed=0;worldSpeed=10;distance=0;jumpY=0;jumpV=0;runClock=0;frameClock=0;autoCooldown=0;autoTargetX=0;cameraYaw=0;cameraShotIndex=0;cameraShotTimer=0;
- Object.assign(cameraRig,{side:4.2,back:7.2,height:5.2,yaw:0,fov:48,look:0});camera.fov=48;camera.updateProjectionMatrix();
+ speed=0;worldSpeed=10;distance=0;resetSpeedMilestones();jumpY=0;jumpV=0;runClock=0;frameClock=0;autoCooldown=0;autoTargetX=0;cameraYaw=0;cameraShotIndex=0;cameraShotTimer=0;
+ Object.assign(cameraRig,{side:4.2,back:7.2,height:5.2,yaw:0,fov:48,look:0,roll:0});
+ for(const p of pedestrians)world.remove(p.mesh);pedestrians.length=0;
+ for(let i=0;i<22;i++)createPedestrian((Math.random()-.5)*5.8,-24-i*25-Math.random()*12);camera.fov=48;camera.updateProjectionMatrix();
  spawnZ=-Math.max(120,worldSpeed*2.3);for(let i=0;i<2;i++)spawnWave();
  for(const dash of roadDashes)dash.userData.pathZ=dash.userData.initialPathZ;
  for(const post of roadReflectors)post.userData.pathZ=post.userData.initialPathZ;
@@ -1108,9 +1196,10 @@ function update(dt){
  impactShake=Math.max(0,impactShake-dt*2.8);
  runClock+=dt;
  cameraShotTimer+=dt;
- if(cameraShotTimer>=4.8){cameraShotTimer-=4.8;cameraShotIndex=(cameraShotIndex+1)%CAMERA_SHOTS.length;}
+ if(cameraShotTimer>=3.9){cameraShotTimer-=3.9;cameraShotIndex=(cameraShotIndex+1)%CAMERA_SHOTS.length;impactShake=Math.max(impactShake,.08)}
  updateSkyTraffic(dt);
  speed=Math.min(LIGHT_SPEED_MS,speed*Math.pow(SPEED_GROWTH_PER_SECOND,dt));
+ updateSpeedMilestones(dt);
  const progress=speedProgress();
  if(speed>=LIGHT_SPEED_MS*.99){startEarthCinematic();return}
  // A velocidade interna agora é m/s; o deslocamento do mundo usa essa mesma unidade.
@@ -1162,7 +1251,8 @@ function update(dt){
   }
  }
 
- for(const o of obstacles){
+ updatePedestrians(dt);
+  for(const o of obstacles){
   if(o.destroyed)continue;
   if(o.thrown){
    o.throwAge+=dt;
@@ -1182,11 +1272,12 @@ function update(dt){
      impactShake=Math.max(impactShake,1.25);playImpactSound(false);collided=true;break;
     }
    }
+   for(const p of pedestrians){if(p.ragdoll)continue;const dx=o.mesh.position.x-p.mesh.position.x,dz=o.mesh.position.z-p.mesh.position.z;if(dx*dx+dz*dz<2.8&&o.mesh.position.y<3.8){ragdollPedestrian(p,Math.sign(dx||1));collided=true;break}}
    if(!collided){
     for(const prop of scenery){
      if(prop.userData.destroyed)continue;
      const dx=o.mesh.position.x-prop.position.x,dz=o.mesh.position.z-prop.position.z;
-     if(dx*dx+dz*dz<13&&o.mesh.position.y<9){
+     if(dx*dx+dz*dz<22&&o.mesh.position.y<14){
       if(destroyGroupByImpact(prop,1.05)){prop.userData.destroyed=true;world.remove(prop);impactShake=Math.max(impactShake,1.1);playImpactSound(false);}
       collided=true;break;
      }
@@ -1253,7 +1344,9 @@ function restoreMenu(){
  scene.background=new THREE.Color(0x5c456d);scene.fog=new THREE.Fog(0xc36f67,180,680);
  flower.visible=true;flower.position.set(0,0,0);flower.scale.setScalar(1);flower.rotation.set(0,0,0);sprite.rotation.set(0,0,0);flameGroup.visible=false;
  speed=0;worldSpeed=10;distance=0;jumpY=0;jumpV=0;runClock=0;cameraYaw=0;cameraShotIndex=0;cameraShotTimer=0;
- Object.assign(cameraRig,{side:4.2,back:7.2,height:5.2,yaw:0,fov:48,look:0});camera.fov=48;camera.updateProjectionMatrix();
+ Object.assign(cameraRig,{side:4.2,back:7.2,height:5.2,yaw:0,fov:48,look:0,roll:0});
+ for(const p of pedestrians)world.remove(p.mesh);pedestrians.length=0;
+ for(let i=0;i<22;i++)createPedestrian((Math.random()-.5)*5.8,-24-i*25-Math.random()*12);camera.fov=48;camera.updateProjectionMatrix();
  refreshPathObjects();setCamera(0);
  displayedThemeId='';applyBiomePresentation(themeFor(distance));
  state='menu';hide(ui.over);hide(ui.start);hide(ui.hud);hide(ui.finish);show(ui.menu);ui.hint.style.display='none';

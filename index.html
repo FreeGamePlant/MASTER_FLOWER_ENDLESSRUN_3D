@@ -1223,7 +1223,7 @@ async function convertAutoRecordingToMp4(){
    if(message){ffmpegDiagnostics.push(message);if(ffmpegDiagnostics.length>60)ffmpegDiagnostics.shift();}
    if(/error|invalid|failed|not divisible|libx264/i.test(message))console.warn('FFmpeg:',message);
    if(/Video:/.test(message)){
-    const dimensions=message.match(/\\b(\\d{2,5})x(\\d{2,5})\\b/);
+    const dimensions=message.match(/\b(\d{2,5})x(\d{2,5})\b/);
     if(dimensions)console.info('[FGP] Resolução do vídeo de entrada:',dimensions[1]+'x'+dimensions[2]);
    }
    const durationMatch=message.match(/Duration:\s*(\d+):(\d+):([\d.]+)/);

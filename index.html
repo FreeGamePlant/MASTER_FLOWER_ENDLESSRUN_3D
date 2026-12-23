@@ -290,7 +290,7 @@ function rebuildSceneryProp(g,theme){
  if(theme.id==='city'){
   const pole=new THREE.Mesh(new THREE.CylinderGeometry(.09,.13,6.5,8),mat(0x45464c));pole.position.set(side<0?2.9:-2.9,3.25,0);g.add(pole);
   const arm=box(1.25,.12,.12,0x45464c,side<0?3.45:-3.45,6.25,0);
-  const lamp=new THREE.Mesh(new THREE.BoxGeometry(.65,.2,.38),new THREE.MeshStandardMaterial({color:0xffd49a,emissive:0xff9b50,emissiveIntensity:.7}));
+  const lamp=new THREE.Mesh(new THREE.BoxGeometry(.65,.2,.38),new THREE.MeshStandardMaterial({color:0xffd49a,emissive:0xff9b50,emissiveIntensity:1.25}));
   lamp.position.set(side<0?3.95:-3.95,6.15,0);g.add(lamp);
   if(rand(15)>.45){
    const signPost=new THREE.Mesh(new THREE.CylinderGeometry(.055,.055,2.2,6),mat(0x59636a));signPost.position.set(side<0?-2.5:2.5,1.1,2.8);g.add(signPost);
@@ -334,6 +334,12 @@ function makeObstacle(type,x,z){
   }
   const wheelsZ=bus?[-2.35,-.7,2.2]:truck?[-1.5,1.5]:[-1,1];
   for(const zz of wheelsZ)for(const xx of [-width/2-.03,width/2+.03])addWheel(xx,.43,zz,bus?.43:.34);
+  for(const xx of [-width*.32,width*.32]){
+   const headlamp=addBox(.34,.15,.08,0xffe9b7,xx,.72,-length/2-.06);
+   headlamp.material.emissive.set(0xffb45c);headlamp.material.emissiveIntensity=1.35;
+   const rearLamp=addBox(.24,.18,.08,0xd94d43,xx,.65,length/2+.06);
+   rearLamp.material.emissive.set(0x8b1d18);rearLamp.material.emissiveIntensity=.55;
+  }
  }else if(type==='motorcycle'){
   const wheel1=new THREE.Mesh(new THREE.TorusGeometry(.43,.12,8,16),mat(0x20242a));wheel1.rotation.y=Math.PI/2;wheel1.position.set(0,.45,-.9);g.add(wheel1);
   const wheel2=wheel1.clone();wheel2.position.z=.95;g.add(wheel2);

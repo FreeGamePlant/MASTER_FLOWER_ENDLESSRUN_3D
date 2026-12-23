@@ -260,6 +260,7 @@ const obstacles=[];const scenery=[];
 const skyTraffic=new THREE.Group();scene.add(skyTraffic);
 const aircraft=[],birdFlocks=[];
 const trainDebris=[];
+let trainImpactDelay=0,impactShake=0;
 let aircraftTimer=7+Math.random()*6,birdTimer=3+Math.random()*5;
 let impactAudioContext=null,impactMaster=null,impactNoiseBuffer=null;
 function ensureImpactAudio(){
@@ -290,6 +291,7 @@ function ensureImpactAudio(){
 function playImpactSound(isTrain=false){
  const ctx=ensureImpactAudio();if(!ctx||!impactMaster||!impactNoiseBuffer)return;
  const now=ctx.currentTime;
+ impactShake=Math.max(impactShake,isTrain?1.35:.62);
  const noise=ctx.createBufferSource();noise.buffer=impactNoiseBuffer;
  const filter=ctx.createBiquadFilter();filter.type='lowpass';
  filter.frequency.setValueAtTime(isTrain?1850:1450,now);
@@ -889,10 +891,11 @@ function setCamera(dt){
  const backX=-Math.sin(cameraYaw),backZ=Math.cos(cameraYaw);
  const zoom=cameraRig.back+speedFeel*17;
  const height=cameraRig.height+speedFeel*5.2;
+ const shake=impactShake;
  camera.position.set(
-  flower.position.x+rightX*cameraRig.side+backX*zoom+Math.sin(runClock*18)*speedFeel*.07,
-  height+Math.cos(runClock*21)*speedFeel*.045,
-  rightZ*cameraRig.side+backZ*zoom
+  flower.position.x+rightX*cameraRig.side+backX*zoom+Math.sin(runClock*18)*speedFeel*.07+Math.sin(runClock*91)*shake*.12,
+  height+Math.cos(runClock*21)*speedFeel*.045+Math.sin(runClock*117)*shake*.09,
+  rightZ*cameraRig.side+backZ*zoom+Math.cos(runClock*83)*shake*.08
  );
  camera.lookAt(flower.position.x+Math.sin(cameraYaw)*7+rightX*cameraRig.look,1.35,-Math.cos(cameraYaw)*7+rightZ*cameraRig.look);
  const targetFov=THREE.MathUtils.clamp(cameraRig.fov+speedFeel*15,46,78);
@@ -924,7 +927,7 @@ function resetRun(){
 }
 function begin(){if(state!=='ready')return;ensureImpactAudio();state='running';speed=START_SPEED_KMH;hide(ui.start);show(ui.hud);last=performance.now()}
 function endRun(){
- if(state!=='running')return;
+ if(state!=='running'&&state!=='trainImpact')return;
  state='over';speedStreaks.visible=false;flameGroup.visible=false;record=Math.max(record,Math.floor(distance));
  try{localStorage.setItem(recordKey,String(record))}catch(error){console.warn('Não foi possível salvar o recorde local.',error)}
  ui.result.innerHTML='Distância: <b>'+Math.floor(distance)+' m</b><br>Velocidade máxima: <b>'+Math.floor(speed)+' km/h</b><br>Recorde: <b>'+record+' m</b>';
@@ -955,7 +958,15 @@ function update(dt){
  if(state==='earth'){updateEarthCinematic(dt);return}
  if(state==='destroying'){updateDestruction(dt);return}
  updateTrainDebris(dt);
+ if(state==='trainImpact'){
+  trainImpactDelay=Math.max(0,trainImpactDelay-dt);
+  impactShake=Math.max(0,impactShake-dt*2.1);
+  setCamera(dt);
+  if(trainImpactDelay<=0)endRun();
+  return;
+ }
  if(state!=='running')return;
+ impactShake=Math.max(0,impactShake-dt*2.8);
  runClock+=dt;
  updateSkyTraffic(dt);
  speed=Math.min(LIGHT_SPEED_KMH,speed*Math.pow(SPEED_GROWTH_PER_SECOND,dt));
@@ -1029,7 +1040,7 @@ function update(dt){
    playImpactSound(o.type==='train');
    if(o.type==='train'){
     breakTrain(o);world.remove(o.mesh);o.destroyed=true;
-    if(mode==='manual'){endRun();break;}
+    if(mode==='manual'){state='trainImpact';trainImpactDelay=1.2;hide(ui.hud);return;}
     continue;
    }
    if(mode==='auto'){

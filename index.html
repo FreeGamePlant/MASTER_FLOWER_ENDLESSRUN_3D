@@ -16,6 +16,8 @@
 #cinematicHud{display:none}
 #finish .panel{border-color:#ffcc7a66;background:#171522f2}
 #finish .brand{color:#ffe0a0}
+#speed{font-size:clamp(15px,2.4vw,26px);letter-spacing:-.035em}
+@media(max-width:520px){.hud{inset:9px 9px auto;gap:6px}.metric{min-width:0;flex:1;padding:7px 8px}.metric small{font-size:8px}.metric strong{font-size:clamp(15px,4.2vw,23px)}.metric span{font-size:10px}}
 </style>
 </head>
 <body>
@@ -96,8 +98,8 @@ const mat=(color,roughness=.85)=>new THREE.MeshStandardMaterial({color,roughness
 const roadMat=mat(0x343a43),sideMat=mat(0x9ba4a8),lineMat=mat(0xf4df9a),grassMat=mat(0x648b58),white=mat(0xe8e9e5);
 
 // Traçado contínuo: as posições são calculadas ao longo da distância percorrida.
-function curveCenter(s){return 22*Math.sin(s/170)+8*Math.sin(s/55)+6*Math.sin(s/350)}
-function curveSlope(s){return (22/170)*Math.cos(s/170)+(8/55)*Math.cos(s/55)+(6/350)*Math.cos(s/350)}
+function curveCenter(s){return 22*Math.sin(s/170)+18*Math.sin(s/55)+6*Math.sin(s/350)}
+function curveSlope(s){return (22/170)*Math.cos(s/170)+(18/55)*Math.cos(s/55)+(6/350)*Math.cos(s/350)}
 function curveHeading(s){return Math.atan(curveSlope(s))}
 function pathOffset(z){return curveCenter(distance-z)-curveCenter(distance)}
 function createRibbon(width,y,zNear,zFar,rows,material,lateralOffset=0){
@@ -146,13 +148,14 @@ for(let z=20;z>-610;z-=9){
  }
 }
 // Silhuetas distantes mantêm o horizonte preenchido mesmo quando o percurso se estende.
-const horizonMaterial=mat(0x51475c);
+const horizonMaterial=mat(0x51475c),horizonHills=[];
 for(let i=0;i<38;i++){
  const hill=new THREE.Mesh(new THREE.SphereGeometry(1,10,8),horizonMaterial);
- const x=-245+i*13.2;
- hill.position.set(x,-9,-188-(i%4)*8);
+ const x=-245+i*13.2,z=-188-(i%4)*8;
+ hill.userData.pathBaseX=x;hill.userData.pathZ=z;
+ hill.position.set(x,-9,z);
  hill.scale.set(10+(i%5)*2,18+(i%7)*2,12+(i%3)*3);
- world.add(hill);
+ world.add(hill);horizonHills.push(hill);
 }
 
 const flower=new THREE.Group();scene.add(flower);
@@ -179,7 +182,7 @@ function fitSprite(texture){
  if(image?.width&&image?.height){
   const ratio=image.width/image.height;
   const height=3.4;
-  const width=THREE.MathUtils.clamp(height*ratio,1.7,4.8);
+  const width=height*ratio;
   sprite.scale.set(width,height,1);
   sprite.position.y=height*.5;
  }
@@ -408,6 +411,11 @@ function refreshPathObjects(){
   building.position.set(pathOffset(z)+side*Math.cos(heading),0,z+side*Math.sin(heading));
   building.rotation.y=-heading;
  }
+ for(const hill of horizonHills){
+  const z=hill.userData.pathZ,routeS=distance-z,heading=curveHeading(routeS),side=hill.userData.pathBaseX;
+  hill.position.set(pathOffset(z)+side*Math.cos(heading),-9,z+side*Math.sin(heading));
+  hill.rotation.y=-heading;
+ }
  for(const obstacle of obstacles){
   const routeS=distance-obstacle.z,heading=curveHeading(routeS);
   obstacle.mesh.position.set(pathOffset(obstacle.z)+obstacle.lane*Math.cos(heading),0,obstacle.z+obstacle.lane*Math.sin(heading));
@@ -586,6 +594,7 @@ function resetRun(){
  for(const o of obstacles)world.remove(o.mesh);
  obstacles.length=0;
  speed=0;worldSpeed=10;distance=0;jumpY=0;jumpV=0;runClock=0;frameClock=0;autoCooldown=0;autoTargetX=0;cameraYaw=0;
+ Object.assign(cameraRig,{side:4.2,back:7.2,height:5.2,yaw:0,fov:48,look:0});camera.fov=48;camera.updateProjectionMatrix();
  spawnZ=-Math.max(120,worldSpeed*2.3);for(let i=0;i<6;i++)spawnWave();
  for(const dash of roadDashes)dash.userData.pathZ=dash.userData.initialPathZ;
  for(const prop of scenery){prop.userData.pathZ=prop.userData.initialPathZ;rebuildSceneryProp(prop,themeFor(distance-prop.userData.pathZ));}
@@ -600,7 +609,7 @@ function resetRun(){
 function begin(){if(state!=='ready')return;state='running';speed=START_SPEED_KMH;hide(ui.start);show(ui.hud);last=performance.now()}
 function endRun(){
  if(state!=='running')return;
- state='over';record=Math.max(record,Math.floor(distance));
+ state='over';speedStreaks.visible=false;flameGroup.visible=false;record=Math.max(record,Math.floor(distance));
  try{localStorage.setItem(recordKey,String(record))}catch(error){console.warn('Não foi possível salvar o recorde local.',error)}
  ui.result.innerHTML='Distância: <b>'+Math.floor(distance)+' m</b><br>Velocidade máxima: <b>'+Math.floor(speed)+' km/h</b><br>Recorde: <b>'+record+' m</b>';
  show(ui.over);hide(ui.hud)

@@ -6,8 +6,8 @@
 <meta name="theme-color" content="#101522">
 <title>MASTER FLOWER ENDLESS RUN 3D — FGP</title>
 <style>
-:root{color-scheme:dark;font-family:Inter,system-ui,Segoe UI,sans-serif}*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101522}body{touch-action:manipulation}#game{position:fixed;inset:0}canvas{display:block;width:100%;height:100%}.hud{position:fixed;inset:16px 16px auto auto;display:flex;flex-direction:column;align-items:flex-end;justify-content:flex-start;gap:7px;pointer-events:none;z-index:3;width:min(210px,calc(100vw - 24px))}
-.metric{width:100%;box-sizing:border-box;background:#111827df;border:1px solid #ffffff24;border-radius:12px;padding:8px 11px;min-width:0;text-align:right;backdrop-filter:blur(8px);box-shadow:0 5px 20px #0003}
+:root{color-scheme:dark;font-family:Inter,system-ui,Segoe UI,sans-serif}*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101522}body{touch-action:manipulation}#game{position:fixed;inset:0}canvas{display:block;width:100%;height:100%}.hud{position:fixed;inset:auto auto 16px 16px;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;gap:7px;pointer-events:none;z-index:3;width:min(230px,calc(100vw - 24px))}
+.metric{width:100%;box-sizing:border-box;background:#111827df;border:1px solid #ffffff24;border-radius:12px;padding:8px 11px;min-width:0;text-align:left;backdrop-filter:blur(8px);box-shadow:0 5px 20px #0003}
 .metric small{display:block;color:#b9c4d5;font-size:9px;letter-spacing:.12em;font-weight:800}
 .metric strong{display:block;font-size:clamp(18px,3vw,25px);line-height:1.15;font-variant-numeric:tabular-nums}
 .metric span{font-size:11px;color:#cbd5e1}.overlay{position:fixed;inset:0;display:grid;place-items:center;z-index:5;background:linear-gradient(180deg,#0b1222a8,#0b1222c9);padding:20px}.panel{width:min(440px,100%);text-align:center;background:#111827ed;border:1px solid #ffffff24;border-radius:24px;padding:27px 22px;box-shadow:0 22px 80px #0008}.brand{font-size:clamp(26px,7vw,42px);font-weight:1000;letter-spacing:-.05em;margin:0}.sub{color:#aab7ca;margin:5px 0 22px}.btn{display:block;width:100%;border:0;border-radius:13px;padding:15px 16px;margin-top:11px;font-weight:900;font-size:15px;color:#101522;background:#f5d34e;cursor:pointer}.btn.secondary{background:#263449;color:#f7fafc;border:1px solid #ffffff20}.hint{color:#aab7ca;font-size:12px;margin:17px 0 0}.hidden{display:none!important}.corner-tag{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:2;color:#e5e7ebaa;font-size:11px;letter-spacing:.08em;pointer-events:none}.mobile-hint{position:fixed;bottom:25px;right:16px;color:#fff9;background:#111827a8;border-radius:10px;padding:8px 11px;font-size:11px;pointer-events:none;z-index:3}
@@ -20,17 +20,23 @@
 #cinematicHud{display:none}
 #finish .panel{border-color:#ffcc7a66;background:#171522f2}
 #finish .brand{color:#ffe0a0}
+#finish .panel{max-height:90vh;overflow-y:auto}
+.recording-result{margin:16px 0 10px;padding:14px;border:1px solid #ffe08a66;border-radius:15px;background:#0b1222c9;text-align:left}
+.recording-result .recording-title{font-size:12px;font-weight:1000;letter-spacing:.08em;color:#ffe0a0;margin:0 0 6px}
+.recording-result p{font-size:12px;line-height:1.5;color:#cbd5e1;margin:6px 0}
+.recording-result .btn{margin-top:9px;padding:12px;font-size:13px}
+.recording-result .btn:disabled{opacity:.48;cursor:wait}
+#recordingStatus,#conversionStatus{overflow-wrap:anywhere}
 #speed{font-size:clamp(15px,2.4vw,26px);letter-spacing:-.035em}
-#speedMilestone{position:relative;right:auto;bottom:auto;width:100%;box-sizing:border-box;z-index:4;visibility:hidden;pointer-events:none;text-align:right;transform:translateX(0);padding:9px 11px;border:1px solid #ffe08a99;border-right:4px solid #ffd15c;border-radius:12px;background:linear-gradient(110deg,#111827ed,#28344af0);box-shadow:0 8px 28px #0008,0 0 18px #ffb84d33;color:#fff;backdrop-filter:blur(8px)}
+#speedMilestone{position:relative;right:auto;bottom:auto;width:100%;box-sizing:border-box;z-index:4;visibility:hidden;pointer-events:none;text-align:left;transform:translateX(0);padding:9px 11px;border:1px solid #ffe08a99;border-left:4px solid #ffd15c;border-radius:12px;background:linear-gradient(110deg,#111827ed,#28344af0);box-shadow:0 8px 28px #0008,0 0 18px #ffb84d33;color:#fff;backdrop-filter:blur(8px)}
 #speedMilestone .milestone-kicker{display:block;font-size:7px;letter-spacing:.13em;color:#ffd98c;margin-bottom:4px;font-weight:900}
 #speedMilestone strong{display:block;font-size:clamp(11px,1.9vw,14px);line-height:1.16;letter-spacing:.015em;font-weight:1000;text-wrap:balance}
 #speedMilestone .milestone-value{display:block;margin-top:4px;color:#ffe5b0;font-size:9px;font-weight:900;letter-spacing:.05em}
 #speedMilestone.enter{visibility:visible;animation:milestoneEnter .48s cubic-bezier(.16,.9,.24,1.15) both}
 #speedMilestone.exit{visibility:visible;animation:milestoneExit .38s cubic-bezier(.7,0,.84,.2) both}
-@keyframes milestoneEnter{from{transform:translateX(calc(100% + 30px));opacity:0}to{transform:translateX(0);opacity:1}}
-@keyframes milestoneExit{from{transform:translateX(0);opacity:1}to{transform:translateX(calc(100% + 30px));opacity:0}}
-@media(max-width:520px){.hud{inset:9px 9px auto auto;width:min(185px,calc(100vw - 18px));gap:5px}.metric{padding:7px 9px}.metric small{font-size:8px}.metric strong{font-size:clamp(16px,4vw,21px)}.metric span{font-size:10px}#speedMilestone{padding:8px 9px}}
-@media(max-width:520px){.hud{inset:9px 9px auto auto;width:min(185px,calc(100vw - 18px));gap:5px}.metric{min-width:0;flex:0 0 auto;padding:7px 9px}.metric small{font-size:8px}.metric strong{font-size:clamp(16px,4vw,21px)}.metric span{font-size:10px}}
+@keyframes milestoneEnter{from{transform:translateX(calc(-100% - 30px));opacity:0}to{transform:translateX(0);opacity:1}}
+@keyframes milestoneExit{from{transform:translateX(0);opacity:1}to{transform:translateX(calc(-100% - 30px));opacity:0}}
+@media(max-width:520px){.hud{inset:auto auto 9px 9px;width:min(190px,calc(100vw - 18px));gap:5px}.metric{min-width:0;flex:0 0 auto;padding:7px 9px}.metric small{font-size:8px}.metric strong{font-size:clamp(16px,4vw,21px)}.metric span{font-size:10px}#speedMilestone{padding:8px 9px}}
 </style>
 </head>
 <body>
@@ -70,6 +76,13 @@
  <p class="brand">🌌 FIM DE JOGO</p><p class="sub">MASTER FLOWER ALCANÇOU A VELOCIDADE DA LUZ.</p>
  <p style="font-size:36px;margin:10px">☠️🌻✨</p>
  <p style="color:#dbe5f2;line-height:1.7">A Terra foi destruída. Master Flower saiu voando pelo espaço. A entrega FGP chegou ao limite.</p>
+ <div class="recording-result hidden" id="recordingResult">
+  <p class="recording-title">🎬 SUA CORRIDA FOI GRAVADA!</p>
+  <p id="recordingStatus">Finalizando o arquivo WebM...</p>
+  <button class="btn" id="convertMp4" disabled>CONVERTER PARA MP4</button>
+  <button class="btn secondary" id="downloadWebm" disabled>BAIXAR WEBM ORIGINAL</button>
+  <p id="conversionStatus">A conversão será iniciada somente quando você clicar.</p>
+ </div>
  <button class="btn" id="finishRetry">↻ JOGAR NOVAMENTE</button>
  <button class="btn secondary" id="finishMenu">VOLTAR AO MENU</button>
 </div></div>
@@ -997,8 +1010,99 @@ function refreshPathObjects(){
  }
 }
 
-const ui={speedMilestone:document.querySelector('#speedMilestone'),speedMilestoneTitle:document.querySelector('#speedMilestoneTitle'),speedMilestoneValue:document.querySelector('#speedMilestoneValue'),menu:document.querySelector('#menu'),start:document.querySelector('#start'),over:document.querySelector('#gameover'),hud:document.querySelector('#hud'),speed:document.querySelector('#speed'),distance:document.querySelector('#distance'),theme:document.querySelector('#themeLabel'),speedProgress:document.querySelector('#speedProgress'),cinematicHud:document.querySelector('#cinematicHud'),cinematicTitle:document.querySelector('#cinematicTitle'),cinematicSubtitle:document.querySelector('#cinematicSubtitle'),cinematicProgress:document.querySelector('#cinematicProgress'),flash:document.querySelector('#flashOverlay'),finish:document.querySelector('#finish'),mode:document.querySelector('#modeLabel'),result:document.querySelector('#result'),hint:document.querySelector('#mobileHint')};
+const ui={speedMilestone:document.querySelector('#speedMilestone'),speedMilestoneTitle:document.querySelector('#speedMilestoneTitle'),speedMilestoneValue:document.querySelector('#speedMilestoneValue'),menu:document.querySelector('#menu'),start:document.querySelector('#start'),over:document.querySelector('#gameover'),hud:document.querySelector('#hud'),speed:document.querySelector('#speed'),distance:document.querySelector('#distance'),theme:document.querySelector('#themeLabel'),speedProgress:document.querySelector('#speedProgress'),cinematicHud:document.querySelector('#cinematicHud'),cinematicTitle:document.querySelector('#cinematicTitle'),cinematicSubtitle:document.querySelector('#cinematicSubtitle'),cinematicProgress:document.querySelector('#cinematicProgress'),flash:document.querySelector('#flashOverlay'),finish:document.querySelector('#finish'),recordingResult:document.querySelector('#recordingResult'),recordingStatus:document.querySelector('#recordingStatus'),convertMp4:document.querySelector('#convertMp4'),downloadWebm:document.querySelector('#downloadWebm'),conversionStatus:document.querySelector('#conversionStatus'),mode:document.querySelector('#modeLabel'),result:document.querySelector('#result'),hint:document.querySelector('#mobileHint')};
 let state='menu',mode='manual',distance=0,jumpY=0,jumpV=0,last=performance.now(),cameraYaw=0,autoCooldown=0,autoTargetX=0,cameraShotIndex=0,cameraShotTimer=0;
+
+let autoRecorder=null,autoRecordingStream=null,autoRecordingChunks=[],autoRecordingBlob=null,autoRecordingError='',autoRecordingBusy=false,recordingCanvas=null,recordingContext=null;
+function resetAutoRecording(){
+ if(autoRecorder){autoRecorder.ondataavailable=null;autoRecorder.onstop=null;autoRecorder.onerror=null;try{if(autoRecorder.state!=='inactive')autoRecorder.stop()}catch(error){console.warn('Não foi possível encerrar a gravação anterior.',error)}}
+ if(autoRecordingStream)autoRecordingStream.getTracks().forEach(track=>track.stop());
+ autoRecorder=null;autoRecordingStream=null;autoRecordingChunks=[];autoRecordingBlob=null;autoRecordingError='';autoRecordingBusy=false;recordingCanvas=null;recordingContext=null;
+ ui.recordingResult.classList.add('hidden');ui.recordingStatus.textContent='Finalizando o arquivo WebM...';ui.conversionStatus.textContent='A conversão será iniciada somente quando você clicar.';ui.convertMp4.disabled=true;ui.downloadWebm.disabled=true;ui.convertMp4.textContent='CONVERTER PARA MP4';
+}
+function startAutoRecording(){
+ resetAutoRecording();if(mode!=='auto')return;
+ if(!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream){autoRecordingError='Este navegador não oferece captura de vídeo em WebM. A partida continuará normalmente.';return}
+ const candidates=['video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'],mimeType=candidates.find(type=>!MediaRecorder.isTypeSupported||MediaRecorder.isTypeSupported(type));
+ if(!mimeType){autoRecordingError='Este navegador não oferece um formato WebM compatível para gravação.';return}
+ try{
+  recordingCanvas=document.createElement('canvas');recordingCanvas.width=renderer.domElement.width;recordingCanvas.height=renderer.domElement.height;recordingContext=recordingCanvas.getContext('2d',{alpha:false});
+  if(!recordingContext)throw new Error('Não foi possível criar a superfície de captura.');
+  autoRecordingStream=recordingCanvas.captureStream(30);autoRecorder=new MediaRecorder(autoRecordingStream,{mimeType,videoBitsPerSecond:4500000});
+  autoRecorder.ondataavailable=event=>{if(event.data&&event.data.size>0)autoRecordingChunks.push(event.data)};
+  autoRecorder.onerror=event=>{autoRecordingError='A gravação foi interrompida pelo navegador.';console.warn('Falha na gravação automática.',event.error||event)};
+  autoRecorder.onstop=()=>{
+   if(autoRecordingStream)autoRecordingStream.getTracks().forEach(track=>track.stop());
+   autoRecordingBlob=autoRecordingChunks.length?new Blob(autoRecordingChunks,{type:autoRecorder?.mimeType||mimeType}):null;
+   if(autoRecordingBlob&&autoRecordingBlob.size>0){ui.recordingStatus.textContent='Vídeo WebM pronto ('+(autoRecordingBlob.size/1048576).toFixed(1)+' MB). Converta para MP4 para criar sua animação.';ui.downloadWebm.disabled=false;ui.convertMp4.disabled=false}
+   else ui.recordingStatus.textContent=autoRecordingError||'O navegador não conseguiu finalizar o vídeo. A corrida foi concluída normalmente.';
+  };
+  autoRecorder.start(1000);
+ }catch(error){autoRecordingError='Não foi possível iniciar a gravação: '+(error?.message||'recurso indisponível')+'. A partida continuará normalmente.';console.warn(autoRecordingError,error);if(autoRecordingStream)autoRecordingStream.getTracks().forEach(track=>track.stop());autoRecorder=null;autoRecordingStream=null;recordingCanvas=null;recordingContext=null}
+}
+function drawRecordingRoundRect(ctx,x,y,width,height,radius){
+ const r=Math.min(radius,width/2,height/2);ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+width,y,x+width,y+height,r);ctx.arcTo(x+width,y+height,x,y+height,r);ctx.arcTo(x,y+height,x,y,r);ctx.arcTo(x,y,x+width,y,r);ctx.closePath();
+}
+function drawRecordingFrame(){
+ if(!autoRecorder||autoRecorder.state!=='recording'||!recordingCanvas||!recordingContext)return;
+ const ctx=recordingContext;
+ if(recordingCanvas.width!==renderer.domElement.width)recordingCanvas.width=renderer.domElement.width;
+ if(recordingCanvas.height!==renderer.domElement.height)recordingCanvas.height=renderer.domElement.height;
+ ctx.drawImage(renderer.domElement,0,0,recordingCanvas.width,recordingCanvas.height);
+ const sx=recordingCanvas.width/Math.max(1,innerWidth),sy=recordingCanvas.height/Math.max(1,innerHeight);ctx.save();ctx.scale(sx,sy);
+ if(!ui.hud.classList.contains('hidden')){
+  for(const card of ui.hud.querySelectorAll('.metric')){
+   const rect=card.getBoundingClientRect(),small=card.querySelector('small'),strong=card.querySelector('strong'),span=card.querySelector('span');
+   ctx.fillStyle='rgba(17,24,39,.88)';ctx.strokeStyle='rgba(255,255,255,.14)';ctx.lineWidth=1;drawRecordingRoundRect(ctx,rect.left,rect.top,rect.width,rect.height,12);ctx.fill();ctx.stroke();
+   if(small){ctx.fillStyle='#b9c4d5';ctx.font='800 9px Arial,sans-serif';ctx.textAlign='left';ctx.fillText(small.textContent,rect.left+11,rect.top+19,rect.width-22)}
+   if(strong){ctx.fillStyle='#fff';ctx.font='900 '+(card.querySelector('#themeLabel')?'18':'24')+'px Arial,sans-serif';ctx.textAlign='left';ctx.fillText(strong.textContent,rect.left+11,rect.top+46,rect.width-22)}
+   if(span){ctx.fillStyle='#cbd5e1';ctx.font='11px Arial,sans-serif';ctx.textAlign='left';ctx.fillText(span.textContent,rect.left+11,rect.bottom-9,rect.width-22)}
+  }
+  const milestone=ui.speedMilestone;
+  if(getComputedStyle(milestone).visibility!=='hidden'){
+   const rect=milestone.getBoundingClientRect();ctx.fillStyle='rgba(17,24,39,.94)';ctx.strokeStyle='rgba(255,224,138,.65)';drawRecordingRoundRect(ctx,rect.left,rect.top,rect.width,rect.height,12);ctx.fill();ctx.stroke();
+   ctx.textAlign='left';ctx.fillStyle='#ffd98c';ctx.font='900 8px Arial,sans-serif';ctx.fillText('NOVO MARCO DE VELOCIDADE',rect.left+11,rect.top+16,rect.width-22);
+   ctx.fillStyle='#fff';ctx.font='900 13px Arial,sans-serif';ctx.fillText(ui.speedMilestoneTitle.textContent,rect.left+11,rect.top+34,rect.width-22);
+   ctx.fillStyle='#ffe5b0';ctx.font='900 9px Arial,sans-serif';ctx.fillText(ui.speedMilestoneValue.textContent,rect.left+11,rect.bottom-9,rect.width-22);
+  }
+ }
+ if(ui.cinematicHud.style.display!=='none'){
+  const rect=ui.cinematicHud.getBoundingClientRect(),center=rect.left+rect.width/2;ctx.textAlign='center';ctx.fillStyle='#fff';ctx.shadowColor='#000';ctx.shadowBlur=14;ctx.font='900 30px Arial,sans-serif';ctx.fillText(ui.cinematicTitle.textContent,center,rect.top+35,rect.width);ctx.shadowBlur=0;ctx.fillStyle='#ffd8a7';ctx.font='900 12px Arial,sans-serif';ctx.fillText(ui.cinematicSubtitle.textContent,center,rect.top+58,rect.width);
+  const bar=ui.cinematicHud.querySelector('.cinematic-progress'),barRect=bar.getBoundingClientRect(),fillRect=ui.cinematicProgress.getBoundingClientRect();ctx.fillStyle='rgba(255,255,255,.24)';drawRecordingRoundRect(ctx,barRect.left,barRect.top,barRect.width,barRect.height,8);ctx.fill();ctx.fillStyle='#ffad55';drawRecordingRoundRect(ctx,barRect.left,barRect.top,fillRect.width,barRect.height,8);ctx.fill();
+ }
+ const flashOpacity=Number(getComputedStyle(ui.flash).opacity)||0;if(flashOpacity>0){ctx.fillStyle='rgba(255,255,255,'+Math.min(1,flashOpacity)+')';ctx.fillRect(0,0,innerWidth,innerHeight)}
+ ctx.restore();
+}
+function finishAutoRecording(){
+ if(mode!=='auto')return;ui.recordingResult.classList.remove('hidden');ui.recordingStatus.textContent='Finalizando o arquivo WebM...';
+ if(autoRecorder&&autoRecorder.state==='recording'){autoRecorder.stop();return}
+ if(autoRecordingBlob&&autoRecordingBlob.size>0){ui.recordingStatus.textContent='Vídeo WebM pronto ('+(autoRecordingBlob.size/1048576).toFixed(1)+' MB). Converta para MP4 para criar sua animação.';ui.downloadWebm.disabled=false;ui.convertMp4.disabled=false}
+ else ui.recordingStatus.textContent=autoRecordingError||'Não foi possível criar o vídeo WebM nesta sessão.';
+}
+function downloadRecordingBlob(blob,filename){
+ const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=filename;document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+}
+async function createRecordingBlobUrl(url,mimeType){
+ const response=await fetch(url);if(!response.ok)throw new Error('Falha ao baixar os componentes do conversor ('+response.status+').');const blob=await response.blob();return URL.createObjectURL(new Blob([blob],{type:mimeType}));
+}
+async function convertAutoRecordingToMp4(){
+ if(!autoRecordingBlob||autoRecordingBusy)return;autoRecordingBusy=true;ui.convertMp4.disabled=true;ui.downloadWebm.disabled=true;ui.conversionStatus.textContent='Carregando o conversor FFmpeg WebAssembly (~31 MB). Isso só acontece nesta etapa.';
+ let ffmpeg=null,workerUrl=null,coreUrl=null,wasmUrl=null;
+ try{
+  const packageBase='https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.15/dist/esm';const {FFmpeg}=await import(packageBase+'/index.js');
+  workerUrl=URL.createObjectURL(new Blob(['import "'+packageBase+'/worker.js";'],{type:'text/javascript'}));
+  const coreBase='https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/umd';ui.conversionStatus.textContent='Baixando o mecanismo de conversão...';
+  coreUrl=await createRecordingBlobUrl(coreBase+'/ffmpeg-core.js','text/javascript');wasmUrl=await createRecordingBlobUrl(coreBase+'/ffmpeg-core.wasm','application/wasm');
+  ffmpeg=new FFmpeg();ffmpeg.on('progress',event=>{const progress=Number(event.progress);if(Number.isFinite(progress)&&progress>=0)ui.conversionStatus.textContent='Convertendo para MP4: '+Math.min(100,Math.round(progress*100))+'%'});
+  ui.conversionStatus.textContent='Preparando o vídeo...';await ffmpeg.load({classWorkerURL:workerUrl,coreURL:coreUrl,wasmURL:wasmUrl});
+  await ffmpeg.writeFile('corrida.webm',new Uint8Array(await autoRecordingBlob.arrayBuffer()));ui.conversionStatus.textContent='Convertendo WebM para MP4...';
+  await ffmpeg.exec(['-i','corrida.webm','-c:v','libx264','-preset','ultrafast','-crf','23','-pix_fmt','yuv420p','-movflags','+faststart','animacao-fgp.mp4']);
+  const output=await ffmpeg.readFile('animacao-fgp.mp4'),bytes=output instanceof Uint8Array?output:new Uint8Array(output),mp4Blob=new Blob([bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength)],{type:'video/mp4'});
+  downloadRecordingBlob(mp4Blob,'MASTER-FLOWER-ENDLESS-RUN-FGP.mp4');ui.conversionStatus.textContent='MP4 convertido e baixado com sucesso! 🎬';ui.convertMp4.textContent='MP4 CONCLUÍDO ✓';
+ }catch(error){console.error('Falha ao converter a gravação para MP4.',error);ui.conversionStatus.textContent='A conversão não funcionou neste navegador ou dispositivo. O WebM original continua disponível para baixar. ('+(error?.message||'erro desconhecido')+')'}
+ finally{if(ffmpeg){try{ffmpeg.terminate()}catch(error){console.warn(error)}}for(const url of [workerUrl,coreUrl,wasmUrl])if(url)URL.revokeObjectURL(url);autoRecordingBusy=false;ui.downloadWebm.disabled=!autoRecordingBlob;if(ui.convertMp4.textContent!=='MP4 CONCLUÍDO ✓')ui.convertMp4.disabled=!autoRecordingBlob}
+}
+
 const speedMilestones=[
  {speed:1.4,title:'PESSOA CAMINHANDO',detail:'1,4 m/s · VELOCIDADE TÍPICA'},
  {speed:4.5,title:'PESSOA CORRENDO',detail:'4,5 m/s · CORRIDA RECREATIVA'},
@@ -1209,7 +1313,7 @@ function updateDestruction(dt){
  camera.position.lerp(new THREE.Vector3(9+eased*7,7+eased*8,26-eased*15),dt*.55);
  camera.lookAt(5+eased*10,4+eased*8,-8-eased*18);
  if(destroyClock>5.2){
-  state='finished';ui.cinematicHud.style.display='none';hide(ui.hud);show(ui.finish);ui.flash.style.opacity='0';
+  state='finished';ui.cinematicHud.style.display='none';hide(ui.hud);finishAutoRecording();show(ui.finish);ui.flash.style.opacity='0';
  }
 }
 function startAutoStaticCameraShot(){
@@ -1257,6 +1361,7 @@ function setCamera(dt){
  flower.rotation.z=-curveSlope(distance)*.11+Math.sin(runClock*3)*.012;
 }
 function resetRun(){
+ resetAutoRecording();
  clearCinematic();clearSkyTraffic();clearTrainDebris();world.visible=true;sky.visible=true;sunsetSun.visible=true;sunGlow.visible=true;
  scene.background=new THREE.Color(0x5c456d);scene.fog=new THREE.Fog(0xc36f67,180,680);
  flower.visible=true;flower.scale.setScalar(1);flower.rotation.set(0,0,0);sprite.rotation.set(0,0,0);flameGroup.visible=false;speedStreaks.visible=false;
@@ -1281,7 +1386,7 @@ function resetRun(){
  show(ui.start);ui.hint.style.display=mode==='auto'?'none':'block';
  setCamera(0)
 }
-function begin(){if(state!=='ready')return;ensureImpactAudio();state='running';speed=START_SPEED_MS;hide(ui.start);show(ui.hud);last=performance.now()}
+function begin(){if(state!=='ready')return;ensureImpactAudio();state='running';speed=START_SPEED_MS;hide(ui.start);show(ui.hud);if(mode==='auto')startAutoRecording();last=performance.now()}
 function endRun(){
  if(state!=='running'&&state!=='trainImpact')return;
  state='over';speedStreaks.visible=false;flameGroup.visible=false;record=Math.max(record,Math.floor(distance));
@@ -1495,6 +1600,7 @@ function update(dt){
  setCamera(dt);
 }
 function restoreMenu(){
+ resetAutoRecording();
  clearCinematic();clearSkyTraffic();clearTrainDebris();world.visible=true;sky.visible=true;sunsetSun.visible=true;sunGlow.visible=true;speedStreaks.visible=false;
  scene.background=new THREE.Color(0x5c456d);scene.fog=new THREE.Fog(0xc36f67,180,680);
  flower.visible=true;flower.position.set(0,0,0);flower.scale.setScalar(1);flower.rotation.set(0,0,0);sprite.rotation.set(0,0,0);flameGroup.visible=false;
@@ -1506,7 +1612,7 @@ function restoreMenu(){
  displayedThemeId='';applyBiomePresentation(themeFor(distance));
  state='menu';hide(ui.over);hide(ui.start);hide(ui.hud);hide(ui.finish);show(ui.menu);ui.hint.style.display='none';
 }
-function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-last)/1000,.04);last=now;update(dt);renderer.render(scene,camera)}
+function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-last)/1000,.04);last=now;update(dt);renderer.render(scene,camera);drawRecordingFrame()}
 requestAnimationFrame(animate);
 document.querySelector('#manual').onclick=()=>{mode='manual';resetRun()};
 document.querySelector('#auto').onclick=()=>{mode='auto';resetRun()};
@@ -1515,6 +1621,8 @@ document.querySelector('#retry').onclick=resetRun;
 document.querySelector('#back').onclick=restoreMenu;
 document.querySelector('#finishRetry').onclick=()=>{resetRun()};
 document.querySelector('#finishMenu').onclick=restoreMenu;
+ui.downloadWebm.onclick=()=>{if(autoRecordingBlob)downloadRecordingBlob(autoRecordingBlob,'MASTER-FLOWER-ENDLESS-RUN-FGP.webm')};
+ui.convertMp4.onclick=convertAutoRecordingToMp4;
 renderer.domElement.addEventListener('pointerdown',()=>{if(state==='running')jump()});
 addEventListener('keydown',e=>{if(e.code==='Space'||e.code==='ArrowUp'){e.preventDefault();if(state==='ready')begin();else jump()}});
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});

@@ -1106,8 +1106,8 @@ async function convertAutoRecordingToMp4(){
   const packageBase='https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.15/dist/esm';
   const {FFmpeg}=await import(packageBase+'/index.js');
   const workerUrl=new URL('./ffmpeg/worker.js',location.href).href;
-  // 0.12.15 expects core 0.12.9. Use the ESM build because this is a module worker.
-  const coreBase='https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.9/dist/esm';
+  // @ffmpeg/ffmpeg 0.12.15 pins @ffmpeg/core 0.12.10. Use ESM for the module worker.
+  const coreBase='https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/esm';
   ui.conversionStatus.textContent='Baixando o mecanismo de conversão...';
   coreUrl=await createRecordingBlobUrl(coreBase+'/ffmpeg-core.js','text/javascript');
   wasmUrl=await createRecordingBlobUrl(coreBase+'/ffmpeg-core.wasm','application/wasm');

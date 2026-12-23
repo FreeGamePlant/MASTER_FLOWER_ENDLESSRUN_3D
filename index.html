@@ -115,7 +115,7 @@ function setCamera(dt){const desired= Math.sin(distance*.00135)*.38 + (Math.floo
 function resetRun(){
  for(const o of obstacles)world.remove(o.mesh);
  obstacles.length=0;spawnZ=-70;for(let i=0;i<6;i++)spawnWave();
- speed=0;distance=0;jumpY=0;jumpV=0;autoCooldown=0;autoTargetX=0;
+ speed=0;distance=0;jumpY=0;jumpV=0;autoCooldown=0;autoTargetX=0;cameraYaw=0;
  flower.position.set(0,0,0);world.rotation.y=0;
  ui.speed.textContent='0';ui.distance.textContent='0';
  state='ready';hide(ui.menu);hide(ui.over);hide(ui.hud);
@@ -143,7 +143,8 @@ function autoThink(){
    autoTargetX=safeLanes.reduce((best,lane)=>Math.abs(lane-flower.position.x)<Math.abs(best-flower.position.x)?lane:best,safeLanes[0]);
   }else{
    autoTargetX=nearestLane;
-   const imminent=upcoming.some(o=>Math.abs(flower.position.x-o.mesh.position.x)<obstacleHalfWidth(o.type)+.72&&o.z>-32&&o.z<2);
+   const jumpTriggerDistance=Math.max(.15,(speed/3.6)*.42);
+   const imminent=upcoming.some(o=>Math.abs(flower.position.x-o.mesh.position.x)<obstacleHalfWidth(o.type)+.72&&o.z>-jumpTriggerDistance&&o.z<2);
    if(imminent&&jumpY<.05&&autoCooldown<=0){jumpV=9.2;autoCooldown=.82}
   }
  }else{

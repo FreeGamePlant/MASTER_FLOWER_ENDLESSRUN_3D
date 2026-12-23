@@ -690,15 +690,24 @@ function update(dt){
  refreshPathObjects();
  setCamera(dt);
 }
+function restoreMenu(){
+ clearCinematic();world.visible=true;sky.visible=true;sunsetSun.visible=true;sunGlow.visible=true;speedStreaks.visible=false;
+ scene.background=new THREE.Color(0x5c456d);scene.fog=new THREE.Fog(0xc36f67,180,680);
+ flower.visible=true;flower.position.set(0,0,0);flower.scale.setScalar(1);flower.rotation.set(0,0,0);sprite.rotation.set(0,0,0);flameGroup.visible=false;
+ speed=0;worldSpeed=10;distance=0;jumpY=0;jumpV=0;runClock=0;cameraYaw=0;
+ Object.assign(cameraRig,{side:4.2,back:7.2,height:5.2,yaw:0,fov:48,look:0});camera.fov=48;camera.updateProjectionMatrix();
+ refreshPathObjects();setCamera(0);
+ state='menu';hide(ui.over);hide(ui.start);hide(ui.hud);hide(ui.finish);show(ui.menu);ui.hint.style.display='none';
+}
 function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-last)/1000,.04);last=now;update(dt);renderer.render(scene,camera)}
 requestAnimationFrame(animate);
 document.querySelector('#manual').onclick=()=>{mode='manual';resetRun()};
 document.querySelector('#auto').onclick=()=>{mode='auto';resetRun()};
 document.querySelector('#startButton').onclick=begin;
 document.querySelector('#retry').onclick=resetRun;
-document.querySelector('#back').onclick=()=>{clearCinematic();world.visible=true;sky.visible=true;sunsetSun.visible=true;sunGlow.visible=true;scene.background=new THREE.Color(0x5c456d);scene.fog=new THREE.Fog(0xc36f67,180,680);flower.position.set(0,0,0);flower.scale.setScalar(1);speed=0;distance=0;refreshPathObjects();setCamera(0);state='menu';hide(ui.over);hide(ui.start);hide(ui.hud);hide(ui.finish);show(ui.menu);ui.hint.style.display='none'};
+document.querySelector('#back').onclick=restoreMenu;
 document.querySelector('#finishRetry').onclick=()=>{resetRun()};
-document.querySelector('#finishMenu').onclick=()=>{clearCinematic();world.visible=true;sky.visible=true;sunsetSun.visible=true;sunGlow.visible=true;scene.background=new THREE.Color(0x5c456d);scene.fog=new THREE.Fog(0xc36f67,180,680);flower.position.set(0,0,0);flower.scale.setScalar(1);flower.rotation.set(0,0,0);speed=0;distance=0;refreshPathObjects();setCamera(0);state='menu';hide(ui.finish);hide(ui.hud);show(ui.menu)};
+document.querySelector('#finishMenu').onclick=restoreMenu;
 renderer.domElement.addEventListener('pointerdown',()=>{if(state==='running')jump()});
 addEventListener('keydown',e=>{if(e.code==='Space'||e.code==='ArrowUp'){e.preventDefault();if(state==='ready')begin();else jump()}});
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});

@@ -547,15 +547,15 @@ function spawnWave(){
  };
  const types=typeSets[theme]||typeSets.city;
  const shuffledSides=[-4,4].sort(()=>Math.random()-.5);
- const laneOrder=Math.random()<.72?[0,...shuffledSides]:[...LANES].sort(()=>Math.random()-.5);
- const amount=Math.random()<.78?3:2;
+ const laneOrder=Math.random()<.78?[0,...shuffledSides]:[...LANES].sort(()=>Math.random()-.5);
+ const amount=Math.random()<.88?3:2;
  for(let i=0;i<amount;i++){
   const lane=laneOrder[i];
   const stagger=i===0?0:i===1?7+Math.random()*4:14+Math.random()*5;
   const type=types[Math.floor(Math.random()*types.length)];
   makeObstacle(type,lane,spawnZ-stagger);
  }
- const gap=Math.max(34,worldSpeed*1.05);
+ const gap=Math.max(30,worldSpeed*.9);
  spawnZ-=gap+Math.random()*Math.max(5,gap*.13);
 }
 function refreshPathObjects(){
@@ -893,7 +893,7 @@ function update(dt){
    world.remove(o.mesh);obstacles.splice(i,1);
   }
  }
- while(obstacles.length<12){spawnZ=Math.min(spawnZ,-Math.max(100,worldSpeed*2.3));spawnWave()}
+ while(obstacles.length<15){spawnZ=Math.min(spawnZ,-Math.max(100,worldSpeed*2.3));spawnWave()}
  refreshPathObjects();
  setCamera(dt);
 }

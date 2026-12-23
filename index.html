@@ -1046,7 +1046,7 @@ function startAutoRecording(){
   for(const mimeType of candidates){
    let candidate=null;
    try{
-    candidate=new MediaRecorder(autoRecordingStream,{mimeType,videoBitsPerSecond:4500000,audioBitsPerSecond:160000});
+    candidate=new MediaRecorder(autoRecordingStream,{mimeType,videoBitsPerSecond:4500000});
     candidate.ondataavailable=event=>{if(event.data&&event.data.size>0)autoRecordingChunks.push(event.data)};
     candidate.onerror=event=>{autoRecordingError='A gravação foi interrompida pelo navegador.';console.warn('Falha na gravação automática.',event.error||event)};
     candidate.onstop=()=>{

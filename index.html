@@ -71,7 +71,7 @@ scene.background=new THREE.Color(0x5c456d);
 scene.fog=new THREE.Fog(0xc36f67,180,680);
 const camera=new THREE.PerspectiveCamera(48,innerWidth/innerHeight,.1,1000);
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
-renderer.setPixelRatio(Math.min(devicePixelRatio,1.65));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=true;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;mount.appendChild(renderer.domElement);
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=true;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;mount.appendChild(renderer.domElement);
 const SPEED_STREAK_COUNT=56;
 const speedStreakPositions=new Float32Array(SPEED_STREAK_COUNT*6);
 const speedStreakSeeds=Array.from({length:SPEED_STREAK_COUNT},()=>({x:(Math.random()-.5)*18,y:(Math.random()-.5)*9,angle:Math.random()*Math.PI*2,phase:Math.random()*Math.PI*2}));
@@ -81,7 +81,7 @@ const speedStreakMaterial=new THREE.LineBasicMaterial({color:0xffe4c5,transparen
 const speedStreaks=new THREE.LineSegments(speedStreakGeometry,speedStreakMaterial);
 speedStreaks.frustumCulled=false;speedStreaks.position.set(0,0,-34);camera.add(speedStreaks);speedStreaks.visible=false;
 scene.add(new THREE.HemisphereLight(0xffd3b0,0x3a354d,1.65));
-const sun=new THREE.DirectionalLight(0xffa36c,2.4);sun.position.set(-38,12,-120);sun.castShadow=true;sun.shadow.mapSize.set(512,512);scene.add(sun);
+const sun=new THREE.DirectionalLight(0xffa36c,2.4);sun.position.set(-38,18,-120);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.left=-55;sun.shadow.camera.right=55;sun.shadow.camera.top=42;sun.shadow.camera.bottom=-42;sun.shadow.bias=-.00025;scene.add(sun);
 
 // Céu de crepúsculo: gradiente contínuo, disco solar e brilho próximo ao horizonte.
 const sky=new THREE.Mesh(new THREE.SphereGeometry(700,32,20),new THREE.ShaderMaterial({
@@ -147,6 +147,27 @@ for(let z=20;z>-610;z-=9){
   world.add(dash);roadDashes.push(dash);
  }
 }
+// Balizadores refletivos acompanham as duas margens e ajudam a ler curvas e profundidade.
+const roadReflectors=[];
+for(let z=18;z>-610;z-=26){
+ for(const side of [-1,1]){
+  const post=new THREE.Group();
+  const pole=new THREE.Mesh(new THREE.CylinderGeometry(.055,.075,.95,7),mat(0xe5e2d8));pole.position.y=.48;post.add(pole);
+  const band=new THREE.Mesh(new THREE.BoxGeometry(.14,.18,.09),new THREE.MeshBasicMaterial({color:side<0?0xff6b48:0xffd477}));band.position.set(0,.69,.01);post.add(band);
+  post.userData.pathZ=z;post.userData.initialPathZ=z;post.userData.laneOffset=side*7.15;
+  post.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});
+  world.add(post);roadReflectors.push(post);
+ }
+}
+// Partículas discretas de poeira dão escala ao ambiente sem esconder a pista.
+const dustCount=260,dustPositions=new Float32Array(dustCount*3),dustSeeds=[];
+for(let i=0;i<dustCount;i++){
+ dustPositions[i*3]=(Math.random()-.5)*25;dustPositions[i*3+1]=.15+Math.random()*3.8;dustPositions[i*3+2]=-95+Math.random()*115;
+ dustSeeds.push(Math.random()*Math.PI*2);
+}
+const dustGeometry=new THREE.BufferGeometry();dustGeometry.setAttribute('position',new THREE.BufferAttribute(dustPositions,3));
+const dustMaterial=new THREE.PointsMaterial({color:0xffd5a0,size:.055,transparent:true,opacity:.27,depthWrite:false,sizeAttenuation:true});
+const dust=new THREE.Points(dustGeometry,dustMaterial);dust.frustumCulled=false;world.add(dust);
 // Silhuetas distantes mantêm o horizonte preenchido mesmo quando o percurso se estende.
 const horizonMaterial=mat(0x51475c),horizonHills=[];
 for(let i=0;i<38;i++){
@@ -314,9 +335,9 @@ function rebuildSceneryProp(g,theme){
 }
 for(let z=-20;z>-620;z-=24){addSceneryProp(-14-Math.random()*6,z,0);addSceneryProp(14+Math.random()*6,z-10,1)}
 function makeObstacle(type,x,z){
- const g=new THREE.Group();
+ const g=new THREE.Group();g.userData.wheels=[];
  const addBox=(w,h,d,color,x0,y,z0)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(color));m.position.set(x0,y,z0);g.add(m);return m};
- const addWheel=(x0,y,z0,r=.38)=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,.22,12),mat(0x20242a));m.rotation.z=Math.PI/2;m.position.set(x0,y,z0);g.add(m);return m};
+ const addWheel=(x0,y,z0,r=.38)=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,.22,16),mat(0x20242a));m.rotation.z=Math.PI/2;m.position.set(x0,y,z0);g.add(m);const hub=new THREE.Mesh(new THREE.CylinderGeometry(r*.36,r*.36,.235,12),mat(0x9da4a8));hub.rotation.z=Math.PI/2;hub.position.copy(m.position);g.add(hub);g.userData.wheels.push(m,hub);return m};
  if(type==='car'||type==='truck'||type==='bus'){
   const bus=type==='bus',truck=type==='truck';
   const width=bus?2.85:truck?2.8:2.1,height=bus?2.65:truck?1.5:1.05,length=bus?6.8:truck?4.5:3.1;
@@ -332,6 +353,8 @@ function makeObstacle(type,x,z){
   }else{
    addBox(1.55,.55,1.25,0x9ac9dc,0,1.48,-.05);
    addBox(1.55,.1,.08,0xf7dcb0,0,.28,-1.58);
+   addBox(1.72,.12,.12,0x343b43,0,.38,length/2+.04);
+   addBox(.1,.35,.12,0x252b31,-width/2-.08,1.45,.25);addBox(.1,.35,.12,0x252b31,width/2+.08,1.45,.25);
   }
   const wheelsZ=bus?[-2.35,-.7,2.2]:truck?[-1.5,1.5]:[-1,1];
   for(const zz of wheelsZ)for(const xx of [-width/2-.03,width/2+.03])addWheel(xx,.43,zz,bus?.43:.34);
@@ -343,7 +366,7 @@ function makeObstacle(type,x,z){
   }
  }else if(type==='motorcycle'){
   const wheel1=new THREE.Mesh(new THREE.TorusGeometry(.43,.12,8,16),mat(0x20242a));wheel1.rotation.y=Math.PI/2;wheel1.position.set(0,.45,-.9);g.add(wheel1);
-  const wheel2=wheel1.clone();wheel2.position.z=.95;g.add(wheel2);
+  const wheel2=wheel1.clone();wheel2.position.z=.95;g.add(wheel2);g.userData.wheels.push(wheel1,wheel2);
   addBox(.42,.5,1.3,0xc83e34,0,.95,0);
   addBox(.5,.16,.65,0x343840,0,1.25,-.2);
   addBox(.12,.75,.12,0xb9c0c5,0,1.45,.55);
@@ -416,6 +439,10 @@ function refreshPathObjects(){
   const lane=dash.userData.laneOffset||0;
   dash.position.set(pathOffset(z)+lane*Math.cos(heading),-.035,z+lane*Math.sin(heading));dash.rotation.y=-heading;
  }
+ for(const post of roadReflectors){
+  const z=post.userData.pathZ,heading=curveHeading(distance-z),lane=post.userData.laneOffset;
+  post.position.set(pathOffset(z)+lane*Math.cos(heading),0,z+lane*Math.sin(heading));post.rotation.y=-heading;
+ }
  for(const building of scenery){
   const z=building.userData.pathZ,routeS=distance-z,heading=curveHeading(routeS),side=building.userData.pathBaseX;
   building.position.set(pathOffset(z)+side*Math.cos(heading),0,z+side*Math.sin(heading));
@@ -426,6 +453,8 @@ function refreshPathObjects(){
   hill.position.set(pathOffset(z)+side*Math.cos(heading),-9,z+side*Math.sin(heading));
   hill.rotation.y=-heading;
  }
+ const dustAttribute=dustGeometry.attributes.position;
+ dustAttribute.needsUpdate=true;
  for(const obstacle of obstacles){
   const routeS=distance-obstacle.z,heading=curveHeading(routeS);
   obstacle.mesh.position.set(pathOffset(obstacle.z)+obstacle.lane*Math.cos(heading),0,obstacle.z+obstacle.lane*Math.sin(heading));
@@ -607,6 +636,8 @@ function resetRun(){
  Object.assign(cameraRig,{side:4.2,back:7.2,height:5.2,yaw:0,fov:48,look:0});camera.fov=48;camera.updateProjectionMatrix();
  spawnZ=-Math.max(120,worldSpeed*2.3);for(let i=0;i<6;i++)spawnWave();
  for(const dash of roadDashes)dash.userData.pathZ=dash.userData.initialPathZ;
+ for(const post of roadReflectors)post.userData.pathZ=post.userData.initialPathZ;
+ for(let i=0;i<dustCount;i++){const p=i*3;dustPositions[p]=(Math.random()-.5)*25;dustPositions[p+1]=.15+Math.random()*3.8;dustPositions[p+2]=-95+Math.random()*115;}dustGeometry.attributes.position.needsUpdate=true;
  for(const prop of scenery){prop.userData.pathZ=prop.userData.initialPathZ;rebuildSceneryProp(prop,themeFor(distance-prop.userData.pathZ));}
  flower.position.set(0,0,0);world.rotation.y=0;
  refreshPathObjects();
@@ -678,6 +709,14 @@ function update(dt){
 
  spawnZ+=worldSpeed*dt;
  for(const dash of roadDashes){dash.userData.pathZ+=worldSpeed*dt;if(dash.userData.pathZ>24)dash.userData.pathZ-=630}
+ for(const post of roadReflectors){post.userData.pathZ+=worldSpeed*dt;if(post.userData.pathZ>24)post.userData.pathZ-=630}
+ const dustAttribute=dustGeometry.attributes.position;
+ for(let i=0;i<dustCount;i++){
+  const p=i*3;dustPositions[p+2]+=worldSpeed*dt*(.72+.18*Math.sin(runClock*1.7+dustSeeds[i]));
+  dustPositions[p]+=Math.sin(runClock*1.3+dustSeeds[i])*.006;
+  if(dustPositions[p+2]>18){dustPositions[p+2]=-95;dustPositions[p]=(Math.random()-.5)*25;dustPositions[p+1]=.15+Math.random()*3.8;}
+ }
+ dustAttribute.needsUpdate=true;
  for(const prop of scenery){
   prop.userData.pathZ+=worldSpeed*dt;
   if(prop.userData.pathZ>25){
@@ -699,6 +738,7 @@ function update(dt){
    continue;
   }
   const previousZ=o.z;
+  if(o.mesh.userData.wheels)for(const wheel of o.mesh.userData.wheels)wheel.rotation.x+=worldSpeed*dt/.38;
   o.z+=worldSpeed*dt;
   const routeS=distance-o.z,heading=curveHeading(routeS);
   o.mesh.position.set(pathOffset(o.z)+o.lane*Math.cos(heading),0,o.z+o.lane*Math.sin(heading));

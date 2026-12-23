@@ -85,10 +85,10 @@ function refreshRibbon(ribbon){
   const left=ribbon.lateralOffset-half,right=ribbon.lateralOffset+half;
   const p=i*6;
   ribbon.positions[p]=centerX+left*Math.cos(heading);
-  ribbon.positions[p+1]=ribbon.y;
+  ribbon.positions[p+1]=0;
   ribbon.positions[p+2]=z+left*Math.sin(heading);
   ribbon.positions[p+3]=centerX+right*Math.cos(heading);
-  ribbon.positions[p+4]=ribbon.y;
+  ribbon.positions[p+4]=0;
   ribbon.positions[p+5]=z+right*Math.sin(heading);
  }
  ribbon.geometry.attributes.position.needsUpdate=true;
@@ -97,7 +97,7 @@ function refreshRibbon(ribbon){
 const roadDashes=[];
 for(let z=20;z>-190;z-=9){
  const dash=new THREE.Mesh(new THREE.BoxGeometry(.13,.025,4),lineMat);
- dash.userData.pathZ=z;world.add(dash);roadDashes.push(dash);
+ dash.userData.pathZ=z;dash.userData.initialPathZ=z;world.add(dash);roadDashes.push(dash);
 }
 const ground=new THREE.Mesh(new THREE.PlaneGeometry(300,300),grassMat);ground.rotation.x=-Math.PI/2;ground.position.set(0,-.22,-80);world.add(ground);
 
@@ -135,7 +135,7 @@ function obstacleClearance(type){
  if(type==='barrier')return 1.0;
  return 1.05;
 }
-function addBuilding(x,z,w,h,d,color){const g=new THREE.Group();const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(color));b.position.y=h/2;b.castShadow=true;b.receiveShadow=true;g.add(b);const roof=new THREE.Mesh(new THREE.BoxGeometry(w*1.04,.18,d*1.04),mat(0x45464b));roof.position.y=h+.08;g.add(roof);for(let y=1.1;y<h-.4;y+=1.5)for(let xx=-w/2+.5;xx<w/2-.3;xx+=1.1){const win=new THREE.Mesh(new THREE.PlaneGeometry(.45,.55),mat(0xb9d9e8));win.position.set(xx,y,d/2+.012);g.add(win)}g.userData.pathBaseX=x;g.userData.pathZ=z;g.position.set(x,0,z);world.add(g);scenery.push(g)}
+function addBuilding(x,z,w,h,d,color){const g=new THREE.Group();const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(color));b.position.y=h/2;b.castShadow=true;b.receiveShadow=true;g.add(b);const roof=new THREE.Mesh(new THREE.BoxGeometry(w*1.04,.18,d*1.04),mat(0x45464b));roof.position.y=h+.08;g.add(roof);for(let y=1.1;y<h-.4;y+=1.5)for(let xx=-w/2+.5;xx<w/2-.3;xx+=1.1){const win=new THREE.Mesh(new THREE.PlaneGeometry(.45,.55),mat(0xb9d9e8));win.position.set(xx,y,d/2+.012);g.add(win)}g.userData.pathBaseX=x;g.userData.pathZ=z;g.userData.initialPathZ=z;g.position.set(x,0,z);world.add(g);scenery.push(g)}
 for(let z=-12;z>-190;z-=13){addBuilding(-12-Math.random()*3,z,3+Math.random()*2,4+Math.random()*9,4,[0xc8b8a2,0x9eafbd,0xd1c7ad,0xa5b89b][Math.floor(Math.random()*4)]);addBuilding(12+Math.random()*3,z-5,3+Math.random()*2,5+Math.random()*8,4,[0xd0b6a2,0xa9bdc9,0xc6c1a8][Math.floor(Math.random()*3)])}
 function makeObstacle(type,x,z){const g=new THREE.Group();let body;
  if(type==='car'||type==='truck'){const truck=type==='truck';body=new THREE.Mesh(new THREE.BoxGeometry(truck?2.8:2.1,truck?1.5:1.05,truck?4.5:3.1),mat(truck?0xe6a83d:[0xd84e4e,0x477fc2,0xe4e6e8,0x4d9b76][Math.floor(Math.random()*4)]));body.position.y=truck?1.0:.75;g.add(body);if(truck){const cab=new THREE.Mesh(new THREE.BoxGeometry(2.65,1.25,1.5),mat(0xe8c46b));cab.position.set(0,1.2,1.25);g.add(cab)}else{const glass=new THREE.Mesh(new THREE.BoxGeometry(1.55,.55,1.25),mat(0x9ac9dc));glass.position.set(0,1.48,-.05);g.add(glass)}for(const xx of [-.95,.95])for(const zz of [-1,1]){const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.34,.34,.18,12),mat(0x20242a));wheel.rotation.z=Math.PI/2;wheel.position.set(xx,.4,zz*(truck?1.5:1.05));g.add(wheel)}}
@@ -181,6 +181,8 @@ function resetRun(){
  for(const o of obstacles)world.remove(o.mesh);
  obstacles.length=0;spawnZ=-70;for(let i=0;i<6;i++)spawnWave();
  speed=0;distance=0;jumpY=0;jumpV=0;autoCooldown=0;autoTargetX=0;cameraYaw=0;
+ for(const dash of roadDashes)dash.userData.pathZ=dash.userData.initialPathZ;
+ for(const building of scenery)building.userData.pathZ=building.userData.initialPathZ;
  flower.position.set(0,0,0);world.rotation.y=0;
  refreshPathObjects();
  ui.speed.textContent='0';ui.distance.textContent='0';

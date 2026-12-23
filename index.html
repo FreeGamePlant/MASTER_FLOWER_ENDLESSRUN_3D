@@ -1208,7 +1208,7 @@ function setCamera(dt){
  if(mode==='auto'&&state==='running'&&autoStaticShotActive){
   camera.position.copy(autoStaticCameraPosition);
   camera.lookAt(autoStaticCameraTarget);
-  camera.fov=58;camera.updateProjectionMatrix();
+  camera.fov=35;camera.updateProjectionMatrix();
   sprite.rotation.y=Math.atan2(camera.position.x-flower.position.x,camera.position.z-flower.position.z);
   flower.rotation.z=-curveSlope(distance)*.11+Math.sin(runClock*3)*.012;
   return;
@@ -1220,7 +1220,7 @@ function setCamera(dt){
  cameraYaw=THREE.MathUtils.damp(cameraYaw,desired,2.8,dt);
  const rightX=Math.cos(cameraYaw),rightZ=Math.sin(cameraYaw);
  const backX=-Math.sin(cameraYaw),backZ=Math.cos(cameraYaw);
- const zoom=cameraRig.back+speedFeel*17;
+ const zoom=mode==='auto'?(shot.name==='front'?-12.5:cameraRig.back+speedFeel*5):cameraRig.back+speedFeel*17;
  const height=cameraRig.height+speedFeel*5.2;
  const shake=impactShake;
  camera.position.set(
@@ -1361,6 +1361,7 @@ function update(dt){
  spawnZ+=worldSpeed*dt;
  for(const dash of roadDashes){dash.userData.pathZ+=worldSpeed*dt;if(dash.userData.pathZ>24)dash.userData.pathZ-=630}
  for(const post of roadReflectors){post.userData.pathZ+=worldSpeed*dt;if(post.userData.pathZ>24)post.userData.pathZ-=630}
+ for(const wave of oceanWaves){wave.userData.pathZ+=worldSpeed*dt;if(wave.userData.pathZ>24)wave.userData.pathZ-=650}
  const dustAttribute=dustGeometry.attributes.position;
  for(let i=0;i<dustCount;i++){
   const p=i*3;dustPositions[p+2]+=worldSpeed*dt*(.72+.18*Math.sin(runClock*1.7+dustSeeds[i]));

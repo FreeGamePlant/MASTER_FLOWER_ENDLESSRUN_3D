@@ -1156,15 +1156,17 @@ function update(dt){
   const routeS=distance-o.z,heading=curveHeading(routeS);
   o.mesh.position.set(pathOffset(o.z)+o.lane*Math.cos(heading),0,o.z+o.lane*Math.sin(heading));
   o.mesh.rotation.y=-heading;
-  const crossedPlayer=previousZ<=0&&o.z>=0;
-  const inCollisionZone=(o.z>-.95&&o.z<1.15)||crossedPlayer;
+  const collisionOffset=o.type==='tower'?6.55:0;
+  const previousCollisionZ=previousZ+collisionOffset,currentCollisionZ=o.z+collisionOffset;
+  const crossedPlayer=previousCollisionZ<=0&&currentCollisionZ>=0;
+  const inCollisionZone=(currentCollisionZ>-.95&&currentCollisionZ<1.15)||crossedPlayer;
   const horizontalHit=Math.abs(flower.position.x-o.mesh.position.x)<obstacleHalfWidth(o.type)+.62;
   if(!o.hit&&inCollisionZone&&horizontalHit&&jumpY<obstacleClearance(o.type)){
    o.hit=true;
    playImpactSound(o.type==='train'||o.type==='tower');
    if(o.type==='tower'){
     breakObstacleParts(o,o.mesh.userData.entryBreakables||[],1.5);
-    towerExitQueue.push({obstacle:o,timer:12/Math.max(worldSpeed,50)});
+    towerExitQueue.push({obstacle:o,timer:13.1/Math.max(worldSpeed,50)});
     impactShake=Math.max(impactShake,2.5);
     continue;
    }

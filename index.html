@@ -70,6 +70,14 @@ scene.fog=new THREE.Fog(0xc36f67,180,680);
 const camera=new THREE.PerspectiveCamera(48,innerWidth/innerHeight,.1,1000);
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
 renderer.setPixelRatio(Math.min(devicePixelRatio,1.65));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=true;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;mount.appendChild(renderer.domElement);
+const SPEED_STREAK_COUNT=56;
+const speedStreakPositions=new Float32Array(SPEED_STREAK_COUNT*6);
+const speedStreakSeeds=Array.from({length:SPEED_STREAK_COUNT},()=>({x:(Math.random()-.5)*18,y:(Math.random()-.5)*9,angle:Math.random()*Math.PI*2,phase:Math.random()*Math.PI*2}));
+const speedStreakGeometry=new THREE.BufferGeometry();
+speedStreakGeometry.setAttribute('position',new THREE.BufferAttribute(speedStreakPositions,3));
+const speedStreakMaterial=new THREE.LineBasicMaterial({color:0xffe4c5,transparent:true,opacity:0,depthWrite:false});
+const speedStreaks=new THREE.LineSegments(speedStreakGeometry,speedStreakMaterial);
+speedStreaks.frustumCulled=false;speedStreaks.position.set(0,0,-34);camera.add(speedStreaks);speedStreaks.visible=false;
 scene.add(new THREE.HemisphereLight(0xffd3b0,0x3a354d,1.65));
 const sun=new THREE.DirectionalLight(0xffa36c,2.4);sun.position.set(-38,12,-120);sun.castShadow=true;sun.shadow.mapSize.set(512,512);scene.add(sun);
 
@@ -205,6 +213,20 @@ function updateFlames(progress,now){
   mesh.position.z=-.12-(i%5)*(.12+intensity*.18);
   mesh.material.opacity=.05+intensity*.82;
  });
+}
+function updateSpeedStreaks(metersPerSecond,now){
+ const intensity=THREE.MathUtils.clamp((Math.log1p(metersPerSecond/10)/Math.log1p(300/10))-.08,0,1);
+ speedStreakMaterial.opacity=intensity*.72;
+ speedStreaks.visible=intensity>.025&&state==='running';
+ for(let i=0;i<SPEED_STREAK_COUNT;i++){
+  const seed=speedStreakSeeds[i],length=(.18+intensity*3.1)*(.72+.28*Math.sin(now*4+seed.phase));
+  const dx=Math.cos(seed.angle),dy=Math.sin(seed.angle);
+  const p=i*6;
+  speedStreakPositions[p]=seed.x;speedStreakPositions[p+1]=seed.y;speedStreakPositions[p+2]=0;
+  speedStreakPositions[p+3]=seed.x+dx*length;speedStreakPositions[p+4]=seed.y+dy*length;speedStreakPositions[p+5]=0;
+ }
+ speedStreakGeometry.attributes.position.needsUpdate=true;
+ speedStreaks.rotation.z=Math.sin(now*.22)*intensity*.018;
 }
 const obstacles=[];const scenery=[];
 const LANES=[-4,0,4];
@@ -393,6 +415,13 @@ for(let i=0;i<5;i++)spawnWave();
 
 const ui={menu:document.querySelector('#menu'),start:document.querySelector('#start'),over:document.querySelector('#gameover'),hud:document.querySelector('#hud'),speed:document.querySelector('#speed'),distance:document.querySelector('#distance'),theme:document.querySelector('#themeLabel'),speedProgress:document.querySelector('#speedProgress'),cinematicHud:document.querySelector('#cinematicHud'),cinematicTitle:document.querySelector('#cinematicTitle'),cinematicSubtitle:document.querySelector('#cinematicSubtitle'),cinematicProgress:document.querySelector('#cinematicProgress'),flash:document.querySelector('#flashOverlay'),finish:document.querySelector('#finish'),mode:document.querySelector('#modeLabel'),result:document.querySelector('#result'),hint:document.querySelector('#mobileHint')};
 let state='menu',mode='manual',distance=0,jumpY=0,jumpV=0,last=performance.now(),cameraYaw=0,autoCooldown=0,autoTargetX=0;
+const CAMERA_SHOTS=[
+ {side:4.2,back:7.2,height:5.2,yaw:0,fov:48,look:0},
+ {side:-6.8,back:8.8,height:4.1,yaw:-.13,fov:53,look:-.65},
+ {side:7.3,back:12.2,height:3.5,yaw:.2,fov:59,look:.8},
+ {side:0,back:15.5,height:10.2,yaw:0,fov:55,look:0}
+];
+const cameraRig={side:4.2,back:7.2,height:5.2,yaw:0,fov:48,look:0};
 let cinematicClock=0,orbitAngle=0,orbitLaps=0,destroyClock=0,earthObject=null,earthBall=null,orbitLine=null,cinematicGroup=null,spaceStars=null,earthFragments=[],flowerFlightStart=null,flowerFlightEnd=null;
 const recordKey='fgp_master_flower_endless_record_v1';let record=0;try{record=Number(localStorage.getItem(recordKey)||0)}catch(error){console.warn('Armazenamento local indisponível.',error)}
 function show(el){el.classList.remove('hidden')}function hide(el){el.classList.add('hidden')}
@@ -444,7 +473,7 @@ function startEarthCinematic(){
  state='earth';speed=LIGHT_SPEED_KMH*.99;cinematicClock=0;orbitAngle=0;orbitLaps=0;
  world.visible=false;flower.visible=false;sky.visible=false;sunsetSun.visible=false;sunGlow.visible=false;
  scene.background=new THREE.Color(0x050711);scene.fog=null;
- hide(ui.hud);ui.hint.style.display='none';ui.cinematicHud.style.display='block';
+ hide(ui.hud);ui.hint.style.display='none';ui.cinematicHud.style.display='block';speedStreaks.visible=false;
  ui.cinematicTitle.textContent='99% DA VELOCIDADE DA LUZ';
  ui.cinematicSubtitle.textContent='A TERRA ENTROU NO CAMINHO...';
  ui.cinematicProgress.style.width='99%';
@@ -527,21 +556,30 @@ function updateDestruction(dt){
  }
 }
 function setCamera(dt){
- const progress=speedProgress();
- const desired=curveHeading(distance)+Math.sin(distance*.006)*.045;
- cameraYaw=THREE.MathUtils.damp(cameraYaw,desired,2.4,dt);
+ const shot=CAMERA_SHOTS[Math.floor(runClock/8.5)%CAMERA_SHOTS.length];
+ for(const key of ['side','back','height','yaw','fov','look'])cameraRig[key]=THREE.MathUtils.damp(cameraRig[key],shot[key],1.5,dt);
+ const speedFeel=THREE.MathUtils.clamp(Math.log1p(worldSpeed/10)/Math.log1p(300/10),0,1);
+ const desired=curveHeading(distance)+cameraRig.yaw+Math.sin(distance*.004)*.035;
+ cameraYaw=THREE.MathUtils.damp(cameraYaw,desired,2.8,dt);
  const rightX=Math.cos(cameraYaw),rightZ=Math.sin(cameraYaw);
  const backX=-Math.sin(cameraYaw),backZ=Math.cos(cameraYaw);
- const zoom=7.2+progress*24;
- const height=5.2+progress*8.5;
- camera.position.set(flower.position.x+rightX*(zoom*.55)+backX*zoom,height,rightZ*(zoom*.55)+backZ*zoom);
- camera.lookAt(flower.position.x+Math.sin(cameraYaw)*7,1.35,-Math.cos(cameraYaw)*7);
+ const zoom=cameraRig.back+speedFeel*17;
+ const height=cameraRig.height+speedFeel*5.2;
+ camera.position.set(
+  flower.position.x+rightX*cameraRig.side+backX*zoom+Math.sin(runClock*18)*speedFeel*.07,
+  height+Math.cos(runClock*21)*speedFeel*.045,
+  rightZ*cameraRig.side+backZ*zoom
+ );
+ camera.lookAt(flower.position.x+Math.sin(cameraYaw)*7+rightX*cameraRig.look,1.35,-Math.cos(cameraYaw)*7+rightZ*cameraRig.look);
+ const targetFov=THREE.MathUtils.clamp(cameraRig.fov+speedFeel*15,46,78);
+ if(Math.abs(camera.fov-targetFov)>.08){camera.fov=THREE.MathUtils.damp(camera.fov,targetFov,2.2,dt);camera.updateProjectionMatrix()}
  sprite.rotation.y=-cameraYaw;
+ flower.rotation.z=-curveSlope(distance)*.11+Math.sin(runClock*3)*.012;
 }
 function resetRun(){
  clearCinematic();world.visible=true;sky.visible=true;sunsetSun.visible=true;sunGlow.visible=true;
  scene.background=new THREE.Color(0x5c456d);scene.fog=new THREE.Fog(0xc36f67,180,680);
- flower.visible=true;flower.scale.setScalar(1);flower.rotation.set(0,0,0);sprite.rotation.set(0,0,0);flameGroup.visible=false;
+ flower.visible=true;flower.scale.setScalar(1);flower.rotation.set(0,0,0);sprite.rotation.set(0,0,0);flameGroup.visible=false;speedStreaks.visible=false;
  for(const o of obstacles)world.remove(o.mesh);
  obstacles.length=0;
  speed=0;worldSpeed=10;distance=0;jumpY=0;jumpV=0;runClock=0;frameClock=0;autoCooldown=0;autoTargetX=0;cameraYaw=0;
@@ -600,7 +638,7 @@ function update(dt){
  ui.speed.textContent=formatSpeed(speed);ui.distance.textContent=Math.floor(distance);
  ui.theme.textContent=themeFor(distance).name;
  ui.speedProgress.textContent=(progress*100).toFixed(1)+'% da luz';
- updateFlames(progress,runClock);updateSpeedStreaks(worldSpeed,runClock);
+ updateFlames(progress,runClock);updateSpeedStreaks(worldSpeed,runClock);updateSpeedStreaks(worldSpeed,runClock);
 
  frameClock+=dt;
  if(frameClock>.105){

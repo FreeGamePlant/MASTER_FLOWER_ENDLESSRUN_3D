@@ -547,6 +547,13 @@ function themeFor(worldPosition){
 }
 function applyBiomePresentation(theme){
  if(displayedThemeId===theme.id)return;
+ const previousThemeId=displayedThemeId;
+ // No modo automático, cada mudança efetiva de bioma escolhe a próxima perspectiva.
+ // Se a câmera estiver no plano fixo de passagem, a nova perspectiva assume assim que ele terminar.
+ if(previousThemeId&&mode==='auto'&&state==='running'){
+  autoCameraShotIndex=(autoCameraShotIndex+1)%AUTO_CAMERA_SHOTS.length;
+  autoCameraShotTimer=0;
+ }
  const village=theme.id==='village',ocean=theme.id==='ocean';
  roadMat.color.setHex(village?0x8a6a43:0x343a43);
  roadMat.roughness=village?.98:.91;
@@ -1309,12 +1316,16 @@ function update(dt){
  impactShake=Math.max(0,impactShake-dt*2.8);
  runClock+=dt;
  if(mode==='auto'){
-  autoCameraShotTimer+=dt;
-  if(autoCameraShotTimer>=5.2){autoCameraShotTimer-=5.2;autoCameraShotIndex=(autoCameraShotIndex+1)%AUTO_CAMERA_SHOTS.length}
+  // O cronômetro espontâneo pausa durante o plano fixo; trocas de bioma continuam
+  // podendo selecionar a próxima câmera, que será aplicada quando o plano terminar.
+  if(!autoStaticShotActive){
+   autoCameraShotTimer+=dt;
+   if(autoCameraShotTimer>=5.2){autoCameraShotTimer-=5.2;autoCameraShotIndex=(autoCameraShotIndex+1)%AUTO_CAMERA_SHOTS.length}
+  }
   if(autoStaticShotActive){
    flower.position.z-=worldSpeed*dt;
    if(flower.position.z<=-autoStaticShotLead){
-    flower.position.z=0;autoStaticShotActive=false;autoStaticShotCooldown=12+Math.random()*10;
+    flower.position.z=0;autoStaticShotActive=false;autoStaticShotCooldown=12+Math.random()*10;autoCameraShotTimer=0;
    }
   }else{
    autoStaticShotCooldown-=dt;

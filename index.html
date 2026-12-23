@@ -1,1 +1,116 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#101522">
+<title>MASTER FLOWER ENDLESS RUN 3D — FGP</title>
+<style>
+:root{color-scheme:dark;font-family:Inter,system-ui,Segoe UI,sans-serif}*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101522}body{touch-action:manipulation}#game{position:fixed;inset:0}canvas{display:block;width:100%;height:100%}.hud{position:fixed;inset:16px 16px auto;display:flex;justify-content:space-between;gap:12px;pointer-events:none;z-index:3}.metric{background:#111827d9;border:1px solid #ffffff24;border-radius:13px;padding:9px 13px;min-width:112px;backdrop-filter:blur(8px);box-shadow:0 5px 20px #0003}.metric small{display:block;color:#b9c4d5;font-size:10px;letter-spacing:.13em;font-weight:800}.metric strong{display:block;font-size:clamp(20px,4vw,30px);line-height:1.2;font-variant-numeric:tabular-nums}.metric span{font-size:12px;color:#cbd5e1}.overlay{position:fixed;inset:0;display:grid;place-items:center;z-index:5;background:linear-gradient(180deg,#0b1222a8,#0b1222c9);padding:20px}.panel{width:min(440px,100%);text-align:center;background:#111827ed;border:1px solid #ffffff24;border-radius:24px;padding:27px 22px;box-shadow:0 22px 80px #0008}.brand{font-size:clamp(26px,7vw,42px);font-weight:1000;letter-spacing:-.05em;margin:0}.sub{color:#aab7ca;margin:5px 0 22px}.btn{display:block;width:100%;border:0;border-radius:13px;padding:15px 16px;margin-top:11px;font-weight:900;font-size:15px;color:#101522;background:#f5d34e;cursor:pointer}.btn.secondary{background:#263449;color:#f7fafc;border:1px solid #ffffff20}.hint{color:#aab7ca;font-size:12px;margin:17px 0 0}.hidden{display:none!important}.corner-tag{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:2;color:#e5e7ebaa;font-size:11px;letter-spacing:.08em;pointer-events:none}.mobile-hint{position:fixed;bottom:25px;right:16px;color:#fff9;background:#111827a8;border-radius:10px;padding:8px 11px;font-size:11px;pointer-events:none;z-index:3}
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div class="hud hidden" id="hud">
+ <div class="metric"><small>VELOCIDADE</small><strong id="speed">0</strong><span>km/h</span></div>
+ <div class="metric" style="text-align:right"><small>DISTÂNCIA</small><strong id="distance">0</strong><span>metros</span></div>
+</div>
+<div class="overlay" id="menu"><div class="panel">
+ <p class="brand">🌻 MASTER FLOWER</p><p class="sub">ENDLESS RUN 3D · FGP</p>
+ <button class="btn" id="manual">▶ JOGAR</button>
+ <button class="btn secondary" id="auto">🤖 JOGAR AUTOMATICAMENTE</button>
+ <p class="hint">Na corrida manual: toque/clique ou pressione ESPAÇO para pular.</p>
+</div></div>
+<div class="overlay hidden" id="start"><div class="panel">
+ <p class="brand">PREPARADO?</p><p class="sub" id="modeLabel">Modo manual</p>
+ <p style="font-size:42px;margin:8px">🌻💼</p>
+ <button class="btn" id="startButton">TOQUE PARA COMEÇAR</button>
+ <p class="hint">Também pode pressionar ESPAÇO. O mundo ficará parado até iniciar.</p>
+</div></div>
+<div class="overlay hidden" id="gameover"><div class="panel">
+ <p class="brand">GAME OVER ☠️</p><p class="sub">A entrega FGP foi interrompida.</p>
+ <p id="result" style="font-size:14px;line-height:1.8;color:#dbe5f2"></p>
+ <button class="btn" id="retry">↻ TENTAR NOVAMENTE</button>
+ <button class="btn secondary" id="back">VOLTAR AO MENU</button>
+</div></div>
+<div class="mobile-hint" id="mobileHint">TOQUE PARA PULAR</div>
+<div class="corner-tag">FREE GAME PLANT · FGP</div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
 
+const ASSETS=[
+ 'https://raw.githubusercontent.com/FreeGamePlant/MASTER_FLOWER_ENDLESSRUN_3D/main/fgp%20walk_20260711172105.png',
+ 'https://raw.githubusercontent.com/FreeGamePlant/MASTER_FLOWER_ENDLESSRUN_3D/main/fgp%20walk_20260711172110.png',
+ 'https://raw.githubusercontent.com/FreeGamePlant/MASTER_FLOWER_ENDLESSRUN_3D/main/fgp%20walk_20260711172113.png'
+];
+const mount=document.querySelector('#game');
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x9bc8e7);scene.fog=new THREE.Fog(0x9bc8e7,48,155);
+const camera=new THREE.PerspectiveCamera(48,innerWidth/innerHeight,.1,260);
+const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.8));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;mount.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xe8f5ff,0x65705d,2.0));
+const sun=new THREE.DirectionalLight(0xfff0cf,2.3);sun.position.set(-12,25,12);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);scene.add(sun);
+const world=new THREE.Group();scene.add(world);
+const mat=(color,roughness=.85)=>new THREE.MeshStandardMaterial({color,roughness});
+const roadMat=mat(0x343a43),sideMat=mat(0x9ba4a8),lineMat=mat(0xf4df9a),grassMat=mat(0x648b58),white=mat(0xe8e9e5);
+const road=new THREE.Mesh(new THREE.PlaneGeometry(13,230),roadMat);road.rotation.x=-Math.PI/2;road.position.set(0,-.06,-75);road.receiveShadow=true;world.add(road);
+const sidewalkL=new THREE.Mesh(new THREE.BoxGeometry(2,.24,230),sideMat);sidewalkL.position.set(-7.5,.02,-75);world.add(sidewalkL);
+const sidewalkR=sidewalkL.clone();sidewalkR.position.x=7.5;world.add(sidewalkR);
+for(let z=20;z>-190;z-=9){const dash=new THREE.Mesh(new THREE.BoxGeometry(.13,.025,4),lineMat);dash.position.set(0,.015,z);world.add(dash)}
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(300,300),grassMat);ground.rotation.x=-Math.PI/2;ground.position.set(0,-.22,-80);world.add(ground);
+
+const flower=new THREE.Group();scene.add(flower);
+const flowerMat=new THREE.MeshBasicMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide});
+const loader=new THREE.TextureLoader();const textures=[];
+for(const url of ASSETS){const tex=loader.load(url);tex.colorSpace=THREE.SRGBColorSpace;textures.push(tex)}
+const sprite=new THREE.Mesh(new THREE.PlaneGeometry(2.7,3.0),flowerMat);sprite.position.set(0,1.55,0);flower.add(sprite);
+let spriteReady=false;textures[0].onUpdate=()=>{};textures[0].image.onload=()=>{const im=textures[0].image;const ratio=im.width/im.height;sprite.scale.set(2.7,2.7/ratio,1);spriteReady=true};
+let frame=0,frameClock=0;
+
+const obstacles=[];const scenery=[];
+function addBuilding(x,z,w,h,d,color){const g=new THREE.Group();const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(color));b.position.y=h/2;b.castShadow=true;b.receiveShadow=true;g.add(b);const roof=new THREE.Mesh(new THREE.BoxGeometry(w*1.04,.18,d*1.04),mat(0x45464b));roof.position.y=h+.08;g.add(roof);for(let y=1.1;y<h-.4;y+=1.5)for(let xx=-w/2+.5;xx<w/2-.3;xx+=1.1){const win=new THREE.Mesh(new THREE.PlaneGeometry(.45,.55),mat(0xb9d9e8));win.position.set(xx,y,d/2+.012);g.add(win)}g.position.set(x,0,z);world.add(g);scenery.push(g)}
+for(let z=-12;z>-190;z-=13){addBuilding(-12-Math.random()*3,z,3+Math.random()*2,4+Math.random()*9,4,[0xc8b8a2,0x9eafbd,0xd1c7ad,0xa5b89b][Math.floor(Math.random()*4)]);addBuilding(12+Math.random()*3,z-5,3+Math.random()*2,5+Math.random()*8,4,[0xd0b6a2,0xa9bdc9,0xc6c1a8][Math.floor(Math.random()*3)])}
+function makeObstacle(type,x,z){const g=new THREE.Group();let body;
+ if(type==='car'||type==='truck'){const truck=type==='truck';body=new THREE.Mesh(new THREE.BoxGeometry(truck?2.8:2.1,truck?1.5:1.05,truck?4.5:3.1),mat(truck?0xe6a83d:[0xd84e4e,0x477fc2,0xe4e6e8,0x4d9b76][Math.floor(Math.random()*4)]));body.position.y=truck?1.0:.75;g.add(body);if(truck){const cab=new THREE.Mesh(new THREE.BoxGeometry(2.65,1.25,1.5),mat(0xe8c46b));cab.position.set(0,1.2,1.25);g.add(cab)}else{const glass=new THREE.Mesh(new THREE.BoxGeometry(1.55,.55,1.25),mat(0x9ac9dc));glass.position.set(0,1.48,-.05);g.add(glass)}for(const xx of [-.95,.95])for(const zz of [-1,1]){const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.34,.34,.18,12),mat(0x20242a));wheel.rotation.z=Math.PI/2;wheel.position.set(xx,.4,zz*(truck?1.5:1.05));g.add(wheel)}}
+ else if(type==='crate'){body=new THREE.Mesh(new THREE.BoxGeometry(1.7,1.7,1.7),mat(0x9a653b));body.position.y=.85;g.add(body)}
+ else if(type==='barrier'){body=new THREE.Mesh(new THREE.BoxGeometry(3.1,1.05,.45),mat(0xe5e5df));body.position.y=.55;g.add(body);for(let xx=-1.05;xx<=1.05;xx+=1.05){const stripe=new THREE.Mesh(new THREE.BoxGeometry(.45,1.1,.48),mat(0xe35b3f));stripe.position.set(xx,.55,0);g.add(stripe)}}
+ else{body=new THREE.Mesh(new THREE.BoxGeometry(1.4,2.2,1.4),mat(0x8d8f96));body.position.y=1.1;g.add(body)}
+ g.position.set(x,0,z);g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});world.add(g);obstacles.push({mesh:g,type,z,hit:false});
+}
+let spawnZ=-75;function spawnWave(){const lanes=[-4,0,4];const lane=lanes[Math.floor(Math.random()*lanes.length)];const types=['car','car','truck','crate','barrier'];makeObstacle(types[Math.floor(Math.random()*types.length)],lane,spawnZ);spawnZ-=24+Math.random()*13}
+for(let i=0;i<5;i++)spawnWave();
+
+const ui={menu:document.querySelector('#menu'),start:document.querySelector('#start'),over:document.querySelector('#gameover'),hud:document.querySelector('#hud'),speed:document.querySelector('#speed'),distance:document.querySelector('#distance'),mode:document.querySelector('#modeLabel'),result:document.querySelector('#result'),hint:document.querySelector('#mobileHint')};
+let state='menu',mode='manual',speed=0,distance=0,jumpY=0,jumpV=0,alive=true,last=performance.now(),cameraYaw=0,cornerTimer=0,autoCooldown=0;
+const recordKey='fgp_master_flower_endless_record_v1';let record=Number(localStorage.getItem(recordKey)||0);
+function show(el){el.classList.remove('hidden')}function hide(el){el.classList.add('hidden')}
+function setCamera(dt){const desired= Math.sin(distance*.00135)*.38 + (Math.floor(distance/170)%2===0?0:.22);cameraYaw=THREE.MathUtils.damp(cameraYaw,desired,1.5,dt);const radius=10.5;camera.position.set(Math.sin(cameraYaw)*radius+4.2,5.2,Math.cos(cameraYaw)*radius+4.2);camera.lookAt(0,1.35,-7)}
+function resetRun(){for(const o of obstacles)world.remove(o.mesh);obstacles.length=0;spawnZ=-70;for(let i=0;i<6;i++)spawnWave();speed=0;distance=0;jumpY=0;jumpV=0;autoCooldown=0;flower.position.set(0,0,0);ui.speed.textContent='0';ui.distance.textContent='0';state='ready';hide(ui.menu);hide(ui.over);hide(ui.hud);ui.mode.textContent=mode==='auto'?'Modo automático · corrida perfeita':'Modo manual';show(ui.start);ui.hint.style.display=mode==='auto'?'none':'block';setCamera(0)}
+function begin(){if(state!=='ready')return;state='running';hide(ui.start);show(ui.hud);last=performance.now()}
+function endRun(){if(state!=='running')return;state='over';alive=false;record=Math.max(record,Math.floor(distance));localStorage.setItem(recordKey,String(record));ui.result.innerHTML='Distância: <b>'+Math.floor(distance)+' m</b><br>Velocidade máxima: <b>'+Math.floor(speed)+' km/h</b><br>Recorde: <b>'+record+' m</b>';show(ui.over);hide(ui.hud)}
+function jump(){if(state==='ready'){begin();return}if(state!=='running'||mode==='auto')return;if(jumpY<=.03){jumpV=9.2}}
+function autoThink(){if(mode!=='auto')return;let nearest=null;for(const o of obstacles){if(o.z<2&&o.z>-10&&(!nearest||o.z>nearest.z))nearest=o}if(nearest&&jumpY<.05&&autoCooldown<=0){jumpV=9.2;autoCooldown=.75}}
+function update(dt){if(state!=='running')return;speed=Math.min(215,speed+dt*3.7);const worldSpeed=7+speed*.115;distance+=worldSpeed*dt;ui.speed.textContent=Math.round(speed);ui.distance.textContent=Math.floor(distance);
+ frameClock+=dt;if(frameClock>.105){frame=(frame+1)%textures.length;frameClock=0;if(textures[frame]?.image?.complete){flower.children[0].material.map=textures[frame];flower.children[0].material.needsUpdate=true}}
+ jumpV-=23*dt;jumpY=Math.max(0,jumpY+jumpV*dt);if(jumpY===0&&jumpV<0)jumpV=0;flower.position.y=jumpY;autoCooldown=Math.max(0,autoCooldown-dt);autoThink();
+ for(const o of obstacles){o.z+=worldSpeed*dt;o.mesh.position.z=o.z;if(!o.hit&&o.z>-.95&&o.z<1.15){const width=o.type==='truck'?1.6:o.type==='barrier'?1.8:1.25;const laneDistance=Math.abs(o.mesh.position.x);if(laneDistance<width&&jumpY<(o.type==='truck'?1.7:o.type==='barrier'?.95:1.15)){o.hit=true;if(mode==='manual')endRun()}}}
+ for(let i=obstacles.length-1;i>=0;i--){if(obstacles[i].z>15){world.remove(obstacles[i].mesh);obstacles.splice(i,1)}}
+ if(spawnZ> -100){spawnZ=-100}while(obstacles.length<6){spawnZ=Math.min(spawnZ,-75);spawnWave()}
+ // Periodic cinematic corner moments: the road group and camera ease into a new heading.
+ cornerTimer+=dt;if(cornerTimer>12){cornerTimer=0;world.rotation.y+=(Math.random()>.5?1:-1)*.20}
+ setCamera(dt);
+}
+function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-last)/1000,.04);last=now;update(dt);renderer.render(scene,camera)}
+requestAnimationFrame(animate);
+document.querySelector('#manual').onclick=()=>{mode='manual';resetRun()};
+document.querySelector('#auto').onclick=()=>{mode='auto';resetRun()};
+document.querySelector('#startButton').onclick=begin;
+document.querySelector('#retry').onclick=resetRun;
+document.querySelector('#back').onclick=()=>{state='menu';hide(ui.over);hide(ui.start);hide(ui.hud);show(ui.menu);ui.hint.style.display='none'};
+renderer.domElement.addEventListener('pointerdown',()=>{if(state==='running')jump()});
+addEventListener('keydown',e=>{if(e.code==='Space'||e.code==='ArrowUp'){e.preventDefault();if(state==='ready')begin();else jump()}});
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+setCamera(0);
+</script>
+</body></html>

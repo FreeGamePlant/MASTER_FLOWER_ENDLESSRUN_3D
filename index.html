@@ -972,14 +972,25 @@ function spawnWave(){
  const types=typeSets[theme]||typeSets.city;
  const shuffledSides=[-4,4].sort(()=>Math.random()-.5);
  const laneOrder=Math.random()<.78?[0,...shuffledSides]:[...LANES].sort(()=>Math.random()-.5);
- const amount=theme==='ocean'?1:(density<.16?1:density<.48?(Math.random()<density*1.5?2:1):(Math.random()<(.35+density*.55)?3:2));
+ // Evita formar uma parede de obstáculos: no máximo dois por onda e com
+ // distância longitudinal suficiente para que não pareçam alinhados.
+ const desiredAmount=theme==='ocean'?1:(density<.16?1:density<.48?(Math.random()<density*1.5?2:1):(Math.random()<(.35+density*.55)?2:1));
+ const amount=Math.min(desiredAmount,2);
+ const minLongitudinalGap=Math.max(11,worldSpeed*.42);
  for(let i=0;i<amount;i++){
   const type=types[Math.floor(Math.random()*types.length)];
-  const lane=theme==='ocean'?(type==='ship'?0:LANES[Math.floor(Math.random()*LANES.length)]):laneOrder[i];
-  const stagger=i===0?0:i===1?7+Math.random()*4:14+Math.random()*5;
-  makeObstacle(type,lane,spawnZ-stagger);
+  let lane=theme==='ocean'?(type==='ship'?0:LANES[Math.floor(Math.random()*LANES.length)]):laneOrder[i];
+  let z=spawnZ-(i===0?0:minLongitudinalGap+Math.random()*4);
+  // Se já houver algo muito próximo nessa faixa, muda de faixa livre.
+  const occupied=obstacles.filter(o=>!o.destroyed&&Math.abs(o.z-z)<minLongitudinalGap);
+  if(occupied.some(o=>Math.abs(o.lane-lane)<obstacleHalfWidth(o.type)+obstacleHalfWidth(type)+.45)){
+   const alternatives=LANES.filter(candidate=>!occupied.some(o=>Math.abs(o.lane-candidate)<obstacleHalfWidth(o.type)+obstacleHalfWidth(type)+.45));
+   if(alternatives.length)lane=alternatives[Math.floor(Math.random()*alternatives.length)];
+   else z-=minLongitudinalGap;
+  }
+  makeObstacle(type,lane,z);
  }
- const gap=Math.max(3.8,worldSpeed*(.265-density*.155));
+ const gap=Math.max(7.5,worldSpeed*(.42-density*.12));
  spawnZ-=gap+Math.random()*Math.max(.7,gap*(.08+density*.08));
 }
 function refreshPathObjects(){
@@ -1624,7 +1635,8 @@ function updateAutoScriptedEvents(){
  if(mode!=='auto'||state!=='running')return;
  if(!autoScriptedEvents.bikes&&runClock>=11.4){
   autoScriptedEvents.bikes=true;
-  for(let i=0;i<10;i++)spawnScriptedBicycle(-4+(i%5)*2,-worldSpeed*(1.15+Math.floor(i/5)*.65));
+  const bikeLanes=[-4,0,4,0,-4,4,0,-4,4,0];
+  for(let i=0;i<10;i++)spawnScriptedBicycle(bikeLanes[i],-worldSpeed*(.85+i*.48));
  }
  if(!autoScriptedEvents.crowd&&runClock>=12.5){
   autoScriptedEvents.crowd=true;
@@ -1636,16 +1648,19 @@ function updateAutoScriptedEvents(){
  if(!autoScriptedEvents.traffic&&runClock>=22.4){
   autoScriptedEvents.traffic=true;
   const types=['car','truck','combi','bus','pickup'];
+  const trafficLanes=[-4,0,4,0,-4,4,0,-4,4,0];
   for(let i=0;i<30;i++){
-   const lane=[-4,0,4][i%3],row=Math.floor(i/3);
-   makeObstacle(types[i%types.length],lane,-worldSpeed*(1.0+row*.19)+(i%2)*1.8);
+   // Fluxo contínuo: um veículo por posição longitudinal, alternando as faixas.
+   const lane=trafficLanes[i%trafficLanes.length];
+   makeObstacle(types[i%types.length],lane,-worldSpeed*(1.0+i*.48));
   }
  }
  if(!autoScriptedEvents.trains&&runClock>=29.8){
   autoScriptedEvents.trains=true;startScriptedTrainCamera();
+  const trainLanes=[-4,0,4,0,-4,4,0,-4,4,0];
   for(let i=0;i<10;i++){
-   const z=-autoStaticShotLead+worldSpeed*(.32+i*.36);
-   makeObstacle('train',0,z);
+   const z=-autoStaticShotLead+worldSpeed*(.32+i*.52);
+   makeObstacle('train',trainLanes[i],z);
   }
  }
  if(!autoScriptedEvents.hospital&&runClock>=36.65){

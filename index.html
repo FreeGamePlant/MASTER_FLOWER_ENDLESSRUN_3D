@@ -970,27 +970,12 @@ function spawnWave(){
   ocean:['boat','boat','ship','boat','ship']
  };
  const types=typeSets[theme]||typeSets.city;
- const shuffledSides=[-4,4].sort(()=>Math.random()-.5);
- const laneOrder=Math.random()<.78?[0,...shuffledSides]:[...LANES].sort(()=>Math.random()-.5);
- // Evita formar uma parede de obstáculos: no máximo dois por onda e com
- // distância longitudinal suficiente para que não pareçam alinhados.
- const desiredAmount=theme==='ocean'?1:(density<.16?1:density<.48?(Math.random()<density*1.5?2:1):(Math.random()<(.35+density*.55)?2:1));
- const amount=Math.min(desiredAmount,2);
- const minLongitudinalGap=Math.max(11,worldSpeed*.42);
- for(let i=0;i<amount;i++){
-  const type=types[Math.floor(Math.random()*types.length)];
-  let lane=theme==='ocean'?(type==='ship'?0:LANES[Math.floor(Math.random()*LANES.length)]):laneOrder[i];
-  let z=spawnZ-(i===0?0:minLongitudinalGap+Math.random()*4);
-  // Se já houver algo muito próximo nessa faixa, muda de faixa livre.
-  const occupied=obstacles.filter(o=>!o.destroyed&&Math.abs(o.z-z)<minLongitudinalGap);
-  if(occupied.some(o=>Math.abs(o.lane-lane)<obstacleHalfWidth(o.type)+obstacleHalfWidth(type)+.45)){
-   const alternatives=LANES.filter(candidate=>!occupied.some(o=>Math.abs(o.lane-candidate)<obstacleHalfWidth(o.type)+obstacleHalfWidth(type)+.45));
-   if(alternatives.length)lane=alternatives[Math.floor(Math.random()*alternatives.length)];
-   else z-=minLongitudinalGap;
-  }
-  makeObstacle(type,lane,z);
- }
- const gap=Math.max(7.5,worldSpeed*(.42-density*.12));
+ const laneOrder=theme==='ocean'?[0]:[...LANES].sort(()=>Math.random()-.5);
+ // Uma peça por onda aleatória: evita fileiras e mantém a lógica de spawn simples.
+ const type=types[Math.floor(Math.random()*types.length)];
+ const lane=theme==='ocean'?(type==='ship'?0:LANES[Math.floor(Math.random()*LANES.length)]):laneOrder[0];
+ makeObstacle(type,lane,spawnZ);
+ const gap=Math.max(9,worldSpeed*.5);
  spawnZ-=gap+Math.random()*Math.max(.7,gap*(.08+density*.08));
 }
 function refreshPathObjects(){

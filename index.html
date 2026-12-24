@@ -1868,6 +1868,8 @@ function restoreMenu(){
  resetAutoRecording();
  clearCinematic();clearSkyTraffic();clearTrainDebris();world.visible=true;sky.visible=true;sunsetSun.visible=true;sunGlow.visible=true;speedStreaks.visible=false;
  scene.background=new THREE.Color(0x5c456d);scene.fog=new THREE.Fog(0xc36f67,180,680);
+ for(const o of obstacles){world.remove(o.mesh);disposeObjectResources(o.mesh)}
+ obstacles.length=0;
  flower.visible=true;flower.position.set(0,0,0);flower.scale.setScalar(1);flower.rotation.set(0,0,0);sprite.rotation.set(0,0,0);flameGroup.visible=false;
  speed=0;worldSpeed=10;distance=0;Object.keys(autoScriptedEvents).forEach(key=>autoScriptedEvents[key]=false);autoScriptedCameraUntil=0;autoTrainFlightActive=false;jumpY=0;jumpV=0;runClock=0;cameraYaw=0;cameraShotIndex=0;cameraShotTimer=0;autoCameraShotIndex=0;autoCameraShotTimer=0;autoStaticShotActive=false;autoStaticShotLead=0;autoStaticShotCooldown=12;flower.position.z=0;
  Object.assign(cameraRig,{side:4.2,back:7.2,height:5.2,yaw:0,fov:48,look:0,roll:0});

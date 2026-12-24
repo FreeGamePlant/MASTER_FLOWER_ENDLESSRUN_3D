@@ -370,11 +370,23 @@ function playImpactSound(isTrain=false){
  crackGain.gain.exponentialRampToValueAtTime(.0001,now+.23);
  crack.connect(crackGain);crackGain.connect(impactMaster);crack.start(now);crack.stop(now+.25);
 }
+function disposeObjectResources(root){
+ if(!root)return;
+ const geometries=new Set(),materials=new Set();
+ root.traverse(object=>{
+  if(object.geometry&&!geometries.has(object.geometry)){geometries.add(object.geometry);object.geometry.dispose()}
+  const ownedMaterials=Array.isArray(object.material)?object.material:(object.material?[object.material]:[]);
+  for(const material of ownedMaterials){
+   if(!material||materials.has(material))continue;
+   materials.add(material);material.dispose();
+  }
+ });
+}
 function clearTrainDebris(){
  towerExitQueue.length=0;
  for(const item of trainDebris){
   world.remove(item.mesh);
-  item.mesh.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material.dispose()}});
+  disposeObjectResources(item.mesh);
  }
  trainDebris.length=0;
 }
@@ -436,7 +448,7 @@ function updateTrainDebris(dt){
   }
   if(part.age>part.life){
    world.remove(part.mesh);
-   part.mesh.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material.dispose()}});
+   disposeObjectResources(part.mesh);
    trainDebris.splice(i,1);
   }
  }
@@ -697,7 +709,7 @@ function updatePedestrians(dt){
    p.age+=dt;p.velocity.y-=15*dt;g.position.addScaledVector(p.velocity,dt);g.rotation.x+=p.spin.x*dt;g.rotation.y+=p.spin.y*dt;g.rotation.z+=p.spin.z*dt;
    p.arms.forEach((a,j)=>a.rotation.z=Math.sin(p.age*14+j*2)*.9);p.legs.forEach((a,j)=>a.rotation.x=Math.cos(p.age*12+j)*.7);
    if(g.position.y<.12){g.position.y=.12;p.velocity.y=Math.max(0,p.velocity.y)*-.18;p.velocity.x*=.82;p.velocity.z*=.82;p.spin.multiplyScalar(.86)}
-   if(p.age>4.5||Math.abs(g.position.x)>32||g.position.z>32){world.remove(g);pedestrians.splice(i,1)}continue;
+   if(p.age>4.5||Math.abs(g.position.x)>32||g.position.z>32){world.remove(g);disposeObjectResources(g);pedestrians.splice(i,1)}continue;
   }
   p.pathZ+=worldSpeed*dt;p.panic=speed>=30;p.phase+=dt*(p.panic?13:5.5);
   p.arms.forEach((a,j)=>{a.rotation.x=Math.sin(p.phase+j*Math.PI)*(p.panic?1.15:.5);a.rotation.z=p.panic?(j?-.25:.25):0});
@@ -949,19 +961,22 @@ function obstacleTargetCount(){
  // pequena de objetos ativos para evitar centenas de meshes e sobrecarga no WebGL.
  return ocean?Math.round(3+obstacleDensity()*3):Math.round(8+obstacleDensity()*6);
 }
+function scriptedSpawnPauseActive(){
+ return mode==='auto'&&((runClock>=11&&runClock<15)||(runClock>=22&&runClock<27)||(runClock>=29.5&&runClock<34.2)||(runClock>=37.5&&runClock<40));
+}
 function spawnWave(){
- if(mode==='auto'&&((runClock>=11&&runClock<15)||(runClock>=22&&runClock<27)||(runClock>=29.5&&runClock<34.2)||(runClock>=37.5&&runClock<40)))return;
+ if(scriptedSpawnPauseActive())return false;
  const density=obstacleDensity();
  const theme=themeFor(distance-spawnZ).id;
  if(theme==='city'&&Math.random()<(.012+.043*density)){
   makeObstacle('tower',0,spawnZ);
   spawnZ-=Math.max(7.2,worldSpeed*.155);
-  return;
+  return true;
  }
  if(theme!=='ocean'&&Math.random()<(.012+.033*density)){
   makeObstacle('train',0,spawnZ);
   spawnZ-=Math.max(9,worldSpeed*.18);
-  return;
+  return true;
  }
  const typeSets={
   city:['car','car','car','combi','combi','bus','bus','truck','truck','motorcycle','motorcycle','pickup','pickup','roadwork','barrel','cone','barrier'],
@@ -979,6 +994,7 @@ function spawnWave(){
  makeObstacle(type,lane,spawnZ);
  const gap=Math.max(9,worldSpeed*.5);
  spawnZ-=gap+Math.random()*Math.max(.7,gap*(.08+density*.08));
+ return true;
 }
 function refreshPathObjects(){
  refreshRibbon(roadRibbon);refreshRibbon(sidewalkLeft);refreshRibbon(sidewalkRight);refreshRibbon(terrainRibbon);refreshRibbon(roadEdgeLeft);refreshRibbon(roadEdgeRight);
@@ -1537,11 +1553,11 @@ function resetRun(){
  clearCinematic();clearSkyTraffic();clearTrainDebris();world.visible=true;sky.visible=true;sunsetSun.visible=true;sunGlow.visible=true;
  scene.background=new THREE.Color(0x5c456d);scene.fog=new THREE.Fog(0xc36f67,180,680);
  flower.visible=true;flower.scale.setScalar(1);flower.rotation.set(0,0,0);sprite.rotation.set(0,0,0);flameGroup.visible=false;speedStreaks.visible=false;
- for(const o of obstacles)world.remove(o.mesh);
+ for(const o of obstacles){world.remove(o.mesh);disposeObjectResources(o.mesh)}
  obstacles.length=0;
  speed=0;worldSpeed=10;distance=0;Object.keys(autoScriptedEvents).forEach(key=>autoScriptedEvents[key]=false);autoScriptedCameraUntil=0;autoTrainFlightActive=false;resetSpeedMilestones();jumpY=0;jumpV=0;runClock=0;frameClock=0;autoCooldown=0;autoTargetX=0;cameraYaw=0;cameraShotIndex=0;cameraShotTimer=0;autoCameraShotIndex=0;autoCameraShotTimer=0;autoStaticShotActive=false;autoStaticShotLead=0;autoStaticShotCooldown=11+Math.random()*5;flower.position.z=0;
  Object.assign(cameraRig,{side:4.2,back:7.2,height:5.2,yaw:0,fov:48,look:0,roll:0});
- for(const p of pedestrians)world.remove(p.mesh);pedestrians.length=0;
+ for(const p of pedestrians){world.remove(p.mesh);disposeObjectResources(p.mesh)}pedestrians.length=0;
  for(let i=0;i<22;i++)createPedestrian((Math.random()-.5)*5.8,-24-i*25-Math.random()*12);camera.fov=48;camera.updateProjectionMatrix();
  spawnZ=-Math.max(120,worldSpeed*2.3);for(let i=0;i<2;i++)spawnWave();
  for(const dash of roadDashes)dash.userData.pathZ=dash.userData.initialPathZ;
@@ -1834,10 +1850,17 @@ function update(dt){
  for(let i=obstacles.length-1;i>=0;i--){
   const o=obstacles[i];
   if(o.destroyed||(o.thrown?(o.throwAge>2.8||o.mesh.position.y< -3||Math.abs(o.mesh.position.x)>28):o.z>15)){
-   world.remove(o.mesh);obstacles.splice(i,1);
+   world.remove(o.mesh);disposeObjectResources(o.mesh);obstacles.splice(i,1);
   }
  }
- while(obstacles.length<obstacleTargetCount()){spawnZ=Math.min(spawnZ,-Math.max(100,worldSpeed*2.3));spawnWave()}
+ let spawnAttempts=0;
+ while(obstacles.length<obstacleTargetCount()&&spawnAttempts<16){
+  spawnZ=Math.min(spawnZ,-Math.max(100,worldSpeed*2.3));
+  const previousCount=obstacles.length,previousSpawnZ=spawnZ;
+  const spawned=spawnWave();
+  spawnAttempts++;
+  if(!spawned||(obstacles.length===previousCount&&spawnZ===previousSpawnZ))break;
+ }
  refreshPathObjects();
  setCamera(dt);
 }
@@ -1848,7 +1871,7 @@ function restoreMenu(){
  flower.visible=true;flower.position.set(0,0,0);flower.scale.setScalar(1);flower.rotation.set(0,0,0);sprite.rotation.set(0,0,0);flameGroup.visible=false;
  speed=0;worldSpeed=10;distance=0;Object.keys(autoScriptedEvents).forEach(key=>autoScriptedEvents[key]=false);autoScriptedCameraUntil=0;autoTrainFlightActive=false;jumpY=0;jumpV=0;runClock=0;cameraYaw=0;cameraShotIndex=0;cameraShotTimer=0;autoCameraShotIndex=0;autoCameraShotTimer=0;autoStaticShotActive=false;autoStaticShotLead=0;autoStaticShotCooldown=12;flower.position.z=0;
  Object.assign(cameraRig,{side:4.2,back:7.2,height:5.2,yaw:0,fov:48,look:0,roll:0});
- for(const p of pedestrians)world.remove(p.mesh);pedestrians.length=0;
+ for(const p of pedestrians){world.remove(p.mesh);disposeObjectResources(p.mesh)}pedestrians.length=0;
  for(let i=0;i<22;i++)createPedestrian((Math.random()-.5)*5.8,-24-i*25-Math.random()*12);camera.fov=48;camera.updateProjectionMatrix();
  refreshPathObjects();setCamera(0);
  displayedThemeId='';applyBiomePresentation(themeFor(distance));

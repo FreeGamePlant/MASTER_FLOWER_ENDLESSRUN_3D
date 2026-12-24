@@ -945,7 +945,9 @@ function obstacleDensity(){
 }
 function obstacleTargetCount(){
  const ocean=themeFor(distance-spawnZ).id==='ocean';
- return ocean?Math.round((1.2+obstacleDensity()*1.6)*10):Math.round((4+obstacleDensity()*11)*10);
+ // Cada chamada de spawnWave cria apenas um obstáculo; mantenha uma quantidade
+ // pequena de objetos ativos para evitar centenas de meshes e sobrecarga no WebGL.
+ return ocean?Math.round(3+obstacleDensity()*3):Math.round(8+obstacleDensity()*6);
 }
 function spawnWave(){
  if(mode==='auto'&&((runClock>=11&&runClock<15)||(runClock>=22&&runClock<27)||(runClock>=29.5&&runClock<34.2)||(runClock>=37.5&&runClock<40)))return;

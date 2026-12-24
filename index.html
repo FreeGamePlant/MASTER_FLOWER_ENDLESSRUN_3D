@@ -201,26 +201,7 @@ for(let i=0;i<dustCount;i++){
 const dustGeometry=new THREE.BufferGeometry();dustGeometry.setAttribute('position',new THREE.BufferAttribute(dustPositions,3));
 const dustMaterial=new THREE.PointsMaterial({color:0xffd5a0,size:.055,transparent:true,opacity:.27,depthWrite:false,sizeAttenuation:true});
 const dust=new THREE.Points(dustGeometry,dustMaterial);dust.frustumCulled=false;world.add(dust);
-// Silhuetas distantes mantêm o horizonte preenchido mesmo quando o percurso se estende.
-const horizonMaterial=mat(0x51475c),horizonHills=[];
-for(let i=0;i<38;i++){
- const hill=new THREE.Mesh(new THREE.SphereGeometry(1,10,8),horizonMaterial);
- const x=-245+i*13.2,z=-188-(i%4)*8;
- hill.userData.pathBaseX=x;hill.userData.pathZ=z;
- hill.position.set(x,-9,z);
- hill.scale.set(10+(i%5)*2,18+(i%7)*2,12+(i%3)*3);
- world.add(hill);horizonHills.push(hill);
-}
-// Segunda linha de silhuetas atrás do personagem: a câmera frontal olha no sentido oposto
-// ao deslocamento, então também precisa de horizonte e relevo no lado positivo do eixo Z.
-for(let i=0;i<38;i++){
- const hill=new THREE.Mesh(new THREE.SphereGeometry(1,10,8),horizonMaterial);
- const x=-245+i*13.2,z=188+(i%4)*8;
- hill.userData.pathBaseX=x;hill.userData.pathZ=z;
- hill.position.set(x,-9,z);
- hill.scale.set(10+(i%5)*2,18+(i%7)*2,12+(i%3)*3);
- world.add(hill);horizonHills.push(hill);
-}
+
 
 const oceanWaves=[];
 for(let i=0;i<115;i++){
@@ -1012,11 +993,6 @@ function refreshPathObjects(){
   const z=building.userData.pathZ,routeS=distance-z,heading=curveHeading(routeS),side=building.userData.pathBaseX;
   building.position.set(pathOffset(z)+side*Math.cos(heading),0,z+side*Math.sin(heading));
   building.rotation.y=-heading;
- }
- for(const hill of horizonHills){
-  const z=hill.userData.pathZ,routeS=distance-z,heading=curveHeading(routeS),side=hill.userData.pathBaseX;
-  hill.position.set(pathOffset(z)+side*Math.cos(heading),-9,z+side*Math.sin(heading));
-  hill.rotation.y=-heading;
  }
  for(const wave of oceanWaves){
   const z=wave.userData.pathZ,heading=curveHeading(distance-z),side=wave.userData.pathBaseX;

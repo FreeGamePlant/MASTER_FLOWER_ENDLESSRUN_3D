@@ -252,8 +252,19 @@ ASSETS.forEach((url,index)=>{
 
 const LIGHT_SPEED_MS=299792458;
 const START_SPEED_MS=10;
-const LIGHT_SPEED_REACH_SECONDS=150;
-const SPEED_GROWTH_PER_SECOND=Math.pow(LIGHT_SPEED_MS/START_SPEED_MS,1/LIGHT_SPEED_REACH_SECONDS);
+const INITIAL_PHASE_SECONDS=18;
+const INITIAL_PHASE_END_SPEED_MS=20;
+const ACCELERATION_PHASE_SECONDS=42;
+const TOTAL_RUN_SECONDS=INITIAL_PHASE_SECONDS+ACCELERATION_PHASE_SECONDS;
+function speedAtRunTime(seconds){
+ const elapsed=Math.max(0,seconds);
+ if(elapsed<=INITIAL_PHASE_SECONDS){
+  const progress=elapsed/INITIAL_PHASE_SECONDS;
+  return START_SPEED_MS*Math.pow(INITIAL_PHASE_END_SPEED_MS/START_SPEED_MS,progress);
+ }
+ const progress=THREE.MathUtils.clamp((elapsed-INITIAL_PHASE_SECONDS)/ACCELERATION_PHASE_SECONDS,0,1);
+ return INITIAL_PHASE_END_SPEED_MS*Math.pow(LIGHT_SPEED_MS/INITIAL_PHASE_END_SPEED_MS,progress);
+}
 let speed=0,worldSpeed=10;
 const speedFormatter=new Intl.NumberFormat('pt-BR',{maximumFractionDigits:1,minimumFractionDigits:0});
 function speedProgress(value=speed){
@@ -1395,13 +1406,13 @@ function addSpaceStars(){
 }
 function startEarthCinematic(){
  if(state!=='running')return;
- state='earth';speed=LIGHT_SPEED_MS*.99;cinematicClock=0;orbitAngle=0;orbitLaps=0;
+ state='earth';speed=LIGHT_SPEED_MS;cinematicClock=0;orbitAngle=0;orbitLaps=0;
  world.visible=false;flower.visible=false;sky.visible=false;sunsetSun.visible=false;sunGlow.visible=false;
  scene.background=new THREE.Color(0x050711);scene.fog=null;
  hide(ui.hud);ui.hint.style.display='none';ui.cinematicHud.style.display='block';speedStreaks.visible=false;
- ui.cinematicTitle.textContent='99% DA VELOCIDADE DA LUZ';
+ ui.cinematicTitle.textContent='100% DA VELOCIDADE DA LUZ';
  ui.cinematicSubtitle.textContent='A TERRA ENTROU NO CAMINHO...';
- ui.cinematicProgress.style.width='99%';
+ ui.cinematicProgress.style.width='100%';
  cinematicGroup=new THREE.Group();scene.add(cinematicGroup);addSpaceStars();
  const earthMaterial=new THREE.MeshStandardMaterial({map:createPixelEarthTexture(),roughness:1,metalness:0});
  earthObject=new THREE.Mesh(new THREE.SphereGeometry(4.35,48,32),earthMaterial);
@@ -1427,15 +1438,15 @@ function updateEarthCinematic(dt){
   const laps=Math.floor(orbitAngle/(Math.PI*2));
   if(laps!==orbitLaps){orbitLaps=laps;ui.cinematicSubtitle.textContent='A BOLINHA DE FOGO JÁ DEU '+orbitLaps+' VOLTAS NA TERRA ☠️'}
   if(earthBall){earthBall.position.set(Math.cos(orbitAngle)*4.92,.35,Math.sin(orbitAngle)*4.92);earthBall.rotation.y=-orbitAngle;}
-  ui.cinematicProgress.style.width='99%';
+  ui.cinematicProgress.style.width='100%';
  }else{
   const p=THREE.MathUtils.clamp((cinematicClock-6.5)/1.55,0,1);
-  speed=LIGHT_SPEED_MS*(.99+.01*p);
+  speed=LIGHT_SPEED_MS;
   orbitAngle+=dt*(11.5+24*p);
   if(earthBall){earthBall.position.set(Math.cos(orbitAngle)*4.92,.35,Math.sin(orbitAngle)*4.92);earthBall.rotation.y=-orbitAngle;}
-  ui.cinematicTitle.textContent='MASTER FLOWER: '+(99+p).toFixed(1)+'% DA LUZ';
-  ui.cinematicSubtitle.textContent='VELOCIDADE DA LUZ QUASE ALCANÇADA...';
-  ui.cinematicProgress.style.width=(99+p)+'%';
+  ui.cinematicTitle.textContent='100% DA VELOCIDADE DA LUZ';
+  ui.cinematicSubtitle.textContent='FLASH! A TERRA FOI DESTRUÍDA.';
+  ui.cinematicProgress.style.width='100%';
   if(p>=1)beginEarthDestruction();
  }
 }
@@ -1684,10 +1695,10 @@ function update(dt){
   if(cameraShotTimer>=3.9){cameraShotTimer-=3.9;cameraShotIndex=(cameraShotIndex+1)%CAMERA_SHOTS.length;impactShake=Math.max(impactShake,.08)}
  }
  updateSkyTraffic(dt);
- speed=Math.min(LIGHT_SPEED_MS,speed*Math.pow(SPEED_GROWTH_PER_SECOND,dt));
+ speed=speedAtRunTime(runClock);
  updateSpeedMilestones(dt);
  const progress=speedProgress();
- if(speed>=LIGHT_SPEED_MS*.99){startEarthCinematic();return}
+ if(runClock>=TOTAL_RUN_SECONDS){speed=LIGHT_SPEED_MS;startEarthCinematic();return}
  // A velocidade interna agora é m/s; o deslocamento do mundo usa essa mesma unidade.
  // Depois de 300 m/s, o movimento visual satura para manter a jogabilidade e o render estáveis.
  worldSpeed=Math.min(speed,300);
